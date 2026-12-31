@@ -12,7 +12,7 @@ docs/TECH_SPEC.md for contracts. Plan first in plan mode, then build each issue 
 - Build views: pnpm build:views
 - Source audit (must pass): pnpm audit:sources
 - MCP Inspector: npx @modelcontextprotocol/inspector
-- Deploy: push to main; .github/workflows/deploy.yml runs check + audit:sources, then triggers the Coolify deploy (https://bwdp.moodyco.dev/mcp)
+- Deploy (S2, not built yet): push to main; .github/workflows/deploy.yml runs check + audit:sources, then triggers the Coolify deploy (https://bwdp.moodyco.dev/mcp)
 - Rollback: redeploy the previous build in Coolify
 - Design decisions: docs/DESIGN_NOTES.md (wins over PRD and spec where they differ); infra/ is unused reference
 
@@ -31,6 +31,10 @@ docs/TECH_SPEC.md for contracts. Plan first in plan mode, then build each issue 
 - Small-county rule: "best county" needs black >= 1000 and q != "low".
 - Significance: |now - prior| > hypot(m_now, m_prior).
 - View resource URIs carry a version (brief-v1.html); breaking changes get a new URI.
+- Cite-only is three sources (Pew, Williams Institute, 2020 U.S. Religion Census), checked by source wherever a record appears.
+- `q: low` place values are placeholders (value 0): withhold them, say "not published for this place".
+- Measure rates are fractions (0.2727); published figures are display numbers (19.5 means 19.5%).
+- A published figure's source is the ROW's `sourceId`; one measure id can have different sources by place.
 
 ## Field names (site storage format)
 b/pb = Black current/prior; all/h/a/w = everyone/Hispanic/Asian/White; us = U.S. Black;

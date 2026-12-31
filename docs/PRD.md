@@ -231,7 +231,7 @@ The dataset describes a community. Errors and misreadings affect real people. Th
 | No extrapolation | `calculate_gap` output includes `isForecast: false` and a method note; prompts forbid forecasting |
 | Untrusted source text is data | Program names, descriptions, and PDF text are wrapped as data and never followed as instructions (prompt-injection defense, TECH_SPEC §12) |
 | Sensitive topics handled carefully | Incarceration, LGBTQ+, HIV/STI, and clinical trials results use the curated text and caveats from the site; the model is told to present them without judgment |
-| Licenses respected | Registry field `license`: `public-domain`, `open`, `cite-only`, `unknown`. `cite-only` sources (Pew, UCLA Williams Institute) are never re-published in full; only short quotes with links |
+| Licenses respected | Registry field `license`: `public-domain`, `open`, `cite-only`, `unknown`. `cite-only` sources (Pew, UCLA Williams Institute, 2020 U.S. Religion Census) are never re-published in full; only short quotes with links |
 | Privacy | No user data is stored in v1. Views keep no personal information. If saving is added later, it needs its own review |
 
 ## 11. Success metrics

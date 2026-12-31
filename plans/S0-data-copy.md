@@ -2,6 +2,23 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+## Outcome (2026-12-31)
+
+Done. `pnpm check` passes (16 test files, 133 tests). `pnpm audit:sources` passes
+(47 tracked, 278 library, 501 published figures linked).
+
+Three defects in this plan were found and fixed:
+
+1. The source-matching rule pointed figures at the wrong source. Fixed with a table
+   list on each Census source; an unlisted table stops the copy.
+2. The cite-only guard looked at section names. It now follows the source wherever a
+   record appears, and the audit runs before any file is written.
+3. The 2020 U.S. Religion Census was marked license `unknown`. After its terms were
+   read it became the third cite-only source.
+
+Where the task text below disagrees with the code on matching rules or file locations,
+the code wins.
+
 **Goal:** Turn the Black Wisconsin Data Project website's embedded data into three validated, committed files the server can load, with tests proving nothing changed on the way.
 
 **Architecture:** The site ships all its data as one JavaScript constant (`const D = {...}`) inside its HTML page. A script downloads the page, cuts that constant out, strips two tables we may only cite, and saves the result as a test fixture. A second step reshapes it into `data/bwdp.json` (figures), `data/sources.json` (47 tracked sources + 278 library entries) and `data/build.json` (when and from what). A parity test compares the output with the fixture value by value.

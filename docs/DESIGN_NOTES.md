@@ -70,8 +70,10 @@ Added as later stages land: the panels for moments 1 to 4, and a sixth moment,
   to Coolify's proxy. Nothing is installed or changed there without Tarik's yes.
 - The repository is public: `github.com/tmoody1973/bwdp-mcp`. No secrets, server
   addresses or personal contact details in it.
-- Two sources are cite-only (Pew, UCLA Williams Institute). PRD section 10 and spec
-  section 12 forbid copying their figures into our data or the repository.
+- Three sources are cite-only: Pew, the UCLA Williams Institute and the 2020 U.S.
+  Religion Census. PRD section 10 and spec section 12 forbid copying their figures into
+  our data or the repository. The Religion Census was added because its publisher's
+  FAQ allows using its data but not reposting it.
 
 ## 5. Approaches considered
 
@@ -189,3 +191,27 @@ automatic source check, proposed change, approval, nightly link check across all
 library entries), a second approver, a move to a Fields Institute address, and a
 decision on whether the data's home stays the website or moves to a shared dataset
 that feeds both.
+
+## 11. What S0 changed (2026-12-31)
+
+Where the build now differs from the PRD and spec:
+
+- Cite-only is three sources. The guard follows the source (publisher name or web
+  address) wherever a record appears, and runs before any file is written.
+- The 10 rows of church counts by denomination are not copied. Title, column heads,
+  note and link are kept.
+- Figures are matched to sources through a table list on each Census source. A table
+  no source lists stops the copy.
+- Spec 6.6 row 12 left out tables B19301B, B20017B and B22005B. They are added.
+- `reportsBlackSeparately` is left out. The site does not publish it.
+- There is no review record per source yet. The check that live sources are on an
+  approved list of web addresses arrives in S4.
+- Date fields are named `siteBuilt`, `copiedAt` and `lastIngested`.
+- Update frequency can also be `biennial` or `continuous`. Source records also carry
+  `ingestKind` (how the record was loaded) and `siteLastUpdated`.
+- The general Census source is `acs-core`.
+- Published figures may only be marked `ok` or `care`. A `low` one stops the copy so
+  a person decides how to show it.
+- 583 place values marked `low` are empty placeholders. S1 must withhold them
+  (decision 007).
+- The two handoff workflows run only by hand until S2 replaces them.

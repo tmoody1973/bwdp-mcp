@@ -83,7 +83,7 @@ bwdp-mcp/
 ├── data/
 │   ├── bwdp.json                 # normalized site dataset (places, measures, topics…)
 │   ├── sources.json              # source registry (47 tracked + 278 library)
-│   ├── build.json                # buildId, checksum, builtAt, sourceFetchedAt
+│   ├── build.json                # buildId, checksum, siteBuilt, copiedAt
 │   └── raw/                      # downloaded files (git-ignored except in release tag)
 ├── scripts/
 │   ├── extract-site-data.ts      # one-time: pull `const D` from data.fieldsinstitute.org
@@ -189,7 +189,7 @@ const Measure = z.object({
   of: z.string().optional(),       // "households"
   table: z.string().optional(),    // ACS table, e.g. "B25003B"
   unit: z.enum(["rate", "usd"]).default("rate"),
-  sourceId: z.string(),            // registry id, e.g. "census-acs-5yr"
+  sourceId: z.string(),            // registry id, e.g. "acs-core"
   kind: z.enum(["acs", "hmda", "published"]),
 });
 
@@ -210,11 +210,13 @@ const SourceRecord = z.object({                             // 47 tracked + 278 
   whatItGives: z.string(), pageUrl: z.string().url(), dataUrl: z.string().url().nullable(),
   accessMode: z.enum(["live", "bulk", "manual", "registry"]),
   connector: z.string().nullable(),
-  cadence: z.enum(["daily", "monthly", "quarterly", "annual", "decennial", "irregular"]),
+  cadence: z.enum(["daily", "monthly", "quarterly", "annual", "biennial", "decennial", "continuous", "irregular"]),
   updater: z.string().nullable(),
   newestData: z.string(),                                   // "2020-2024"
+  siteLastUpdated: z.string(),
   lastIngested: z.string().datetime().nullable(),
-  reportsBlackSeparately: z.boolean(),
+  ingestKind: z.enum(["site-copy", "connector"]),
+  // reportsBlackSeparately: not in the build (see DESIGN_NOTES)
   raceNote: z.string().optional(),                          // "Race is not reported"
   license: z.enum(["public-domain", "open", "cite-only", "unknown"]),
   caveats: z.array(z.string()).default([]),
@@ -229,7 +231,7 @@ The site's compact shape (`b`, `pb`, `all`, `h`, `a`, `w`, `us`, `q`, `m`, `n`) 
 1. Read `data/bwdp.json` and `data/sources.json`, validate with zod, deep-freeze.
 2. Merge `D.nation` into each state entry's `us` field (the site does this at runtime; we do it once).
 3. Build indexes: `measureById`, `placeById`, `topicById`, `measuresByTopic`, `sourcesByTopic`.
-4. Attach `sourceId` to each measure using the table-to-source map (§6.1).
+4. `sourceId` is already attached to each measure and published row by `pnpm extract`.
 
 **Field name glossary** (keep these in `CLAUDE.md` so agents do not rename them):
 
@@ -317,7 +319,7 @@ The DCF licensed directory is a bulk source (`dcf-licensed-childcare-xlsx`), not
 
 ### 6.4 Manual sources
 
-Manual sources (17 of the 47) have a checklist in the registry: URL, page or table cited, value(s), period, base, race coverage, reviewer, date. The `source-verifier` agent (§15.4) checks that each value in the snapshot still matches the cited page or PDF table. A manual source older than its cadence window (for example, more than 13 months for an annual source) gets `stale: true`, and `get_data_status` lists it.
+Not in the build yet (see DESIGN_NOTES). Manual sources (17 of the 47) have a checklist in the registry: URL, page or table cited, value(s), period, base, race coverage, reviewer, date. The `source-verifier` agent (§15.4) checks that each value in the snapshot still matches the cited page or PDF table. A manual source older than its cadence window (for example, more than 13 months for an annual source) gets `stale: true`, and `get_data_status` lists it.
 
 ### 6.5 Library (278 entries)
 
@@ -347,7 +349,7 @@ The top publishers are DHS (37 entries), DCF (13), Census (12), DPI (7), and CDC
 | 9 | County Health Rankings | health, babies, safety, childcare | Bulk ingest | `county-health-rankings-xlsx` | Annual | 2025 release |
 | 10 | Wisconsin Department of Health Services, WISH | babies | Manual/reviewed | `WISH page scrape + review` | Annual | 2024 |
 | 11 | Wisconsin Department of Corrections | incarceration | Manual/reviewed | `DOC PDF parse + review` | Monthly | November 2026 |
-| 12 | Census Bureau, American Community Survey | money, poverty, health, jobs | Bulk ingest | `acs-summary-5yr (B20002B, B19025B, B18101B, C21007B, C24010B)` | Annual | 2020-2024 |
+| 12 | Census Bureau, American Community Survey | money, poverty, health, jobs | Bulk ingest | `acs-summary-5yr (B20002B, B19025B, B18101B, C21007B, C24010B, B19301B, B20017B, B22005B)` | Annual | 2020-2024 |
 | 13 | Census Bureau, survey person records | diaspora, economy | Bulk ingest | `acs-pums-5yr (WI)` | Annual | 2020-2024 |
 | 14 | Census Bureau, business owner statistics | business | Bulk ingest | `census-abs` | Annual | 2024 |
 | 15 | Consumer Financial Protection Bureau, home loan data (HMDA) | money | Live API | `hmda-aggregations` | Annual | 2025 |
@@ -384,7 +386,7 @@ The top publishers are DHS (37 entries), DCF (13), Census (12), DPI (7), and CDC
 | 46 | CDC, Behavioral Risk Factor Surveillance System | lgbtq | Bulk ingest | `cdc-brfss-annual-files (orientation)` | Annual | 2022-2025 |
 | 47 | State and federal reports | babies, health, families | Manual/reviewed | `Report bundle (curated)` | Irregular | 2019 to 2025 |
 
-Mode counts: 9 live, 21 bulk, 17 manual. The audit script (`pnpm audit:sources`) fails if a source row is missing from `sources.json`, a tracked source has no connector or review record, a `live` source is missing from the allowlist, or any record lacks `newestData`, `cadence`, or `reportsBlackSeparately`.
+Mode counts: 9 live, 21 bulk, 17 manual. The audit script (`pnpm audit:sources`) fails if a source row is missing from `sources.json`, a tracked source has no connector, or any record lacks `newestData` or `cadence`. The review record, the allowlist check (arrives in S4) and `reportsBlackSeparately` are not in the build (see DESIGN_NOTES).
 
 ## 7. MCP server
 
@@ -457,7 +459,7 @@ type Envelope = {
   sources?: SourceRecord[];
   tables?: Array<{ title: string; heads: string[]; rows: string[][] }>;
   caveats: string[];
-  dataStatus: { buildId: string; builtAt: string; newestData: Record<string, string>; stale: string[] };
+  dataStatus: { buildId: string; siteBuilt: string; copiedAt: string; newestData: Record<string, string>; stale: string[] };
   isForecast: false;
 };
 ```
@@ -500,11 +502,11 @@ Common conventions: ids are stable strings (`own`, `p:third-grade-reading`, `079
   ],
   "values": [
     { "placeId": "state", "group": "black", "display": "34.5%", "value": 0.3448, "margin": 0.016, "reliability": "ok",
-      "source": { "id": "census-acs-5yr", "name": "Census Bureau, American Community Survey", "table": "B17020B",
+      "source": { "id": "acs-core", "name": "Census Bureau, American Community Survey", "table": "B17020B",
         "url": "https://data.census.gov/table/ACSDT5Y2024.B17020B?g=040XX00US55", "period": "2020-2024", "lastIngested": "2026-12-31T06:00:00Z" } }
   ],
   "caveats": ["Counties with fewer than 1,000 Black residents are not ranked.", "Estimates marked care have wide margins of error."],
-  "dataStatus": { "buildId": "2026.12.31-1", "builtAt": "2026-12-31T06:00:00Z", "newestData": { "census-acs-5yr": "2020-2024" }, "stale": [] },
+  "dataStatus": { "buildId": "2026.12.31-1", "siteBuilt": "December 31, 2026", "copiedAt": "2026-12-31T06:00:00Z", "newestData": { "acs-core": "2020-2024" }, "stale": [] },
   "isForecast": false
 }
 ```
@@ -666,7 +668,7 @@ Resource templates: `bwdp://catalog`, `bwdp://topics/{id}`, `bwdp://places/{fips
 
 **Rate limiting.** 60 requests per minute per IP on `/mcp`; 120 per hour on `query_source` calls per IP. Excess requests return a JSON-RPC error with `data: { retryAfter }`.
 
-**Licenses.** `cite-only` sources are never copied into the snapshot. The registry keeps a short description, a quote, and a link. The committed site extract, `tests/fixtures/site-D.json`, has the cite-only tables (`faith`, `lgbtq`) reduced the same way. `data/raw/` stays ignored.
+**Licenses.** `cite-only` sources (Pew, UCLA Williams Institute, 2020 U.S. Religion Census) are never copied into the snapshot. The registry keeps a short description and a link. The committed site extract, `tests/fixtures/site-D.json`, has the cite-only tables (`faith`, `lgbtq`) and the faith list rows reduced the same way. `data/raw/` stays ignored.
 
 **Honest date labels.** Until a connector has fetched a source itself, `lastIngested` is the date the value was copied from the site, and text output says "copied from the site on <date>", never "verified" or "checked".
 
@@ -676,7 +678,7 @@ Resource templates: `bwdp://catalog`, `bwdp://topics/{id}`, `bwdp://places/{fips
 
 | Layer | Test | Pass criteria |
 |---|---|---|
-| Data | `pnpm audit:sources` | 47/47 tracked and 278/278 library present; every record complete; live sources in allowlist |
+| Data | `pnpm audit:sources` | 47/47 tracked and 278/278 library present; every record complete; allowlist check from S4 (see DESIGN_NOTES) |
 | Data | `tests/parity.test.ts` | Every non-cite-only value in the committed extract `tests/fixtures/site-D.json` (the site's `const D` for the same build date) equals the normalized output; formatter outputs match (`pct`, `num`) |
 | Logic | Unit tests for `change`, `gap`, `compare` | Golden cases: poverty significant (−4.0 pts, margin 1.44); unemployment not significant (−0.77 pts, margin 0.85); bachelor's gap 38,621; homeownership gap to white 60,900 |
 | Protocol | `tests/contract.test.ts` | `tools/list` snapshot: 14 tools (13 until S4 adds `query_source`), each with title, description, inputSchema, annotations, `_meta.ui.resourceUri` where applicable |
@@ -717,7 +719,7 @@ The files in `infra/` (Caddyfile, `docker-compose.yml`, `deploy.sh`, the deploy 
 
 **Observability.** Structured logs (pino) with `tool`, `durationMs`, `ok`, `buildId`. A weekly Slack or email summary: tool call counts, error rate, `query_source` usage per source.
 
-**Freshness.** `build.json` holds `buildId` (for example `2026.12.31-1`), `builtAt`, and per-source `fetchedAt`. `get_data_status` computes freshness from cadence and `fetchedAt` (green, amber, or red).
+**Freshness.** `build.json` holds `buildId` (for example `2026.12.31-1`), `siteBuilt` and `copiedAt`; each source has `lastIngested`. `get_data_status` computes freshness from cadence and `lastIngested` (green, amber, or red).
 
 ## 15. Building this in Claude Code
 

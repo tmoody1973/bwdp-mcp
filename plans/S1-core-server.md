@@ -10,6 +10,32 @@
 
 **Spec:** `docs/TECH_SPEC.md` sections 5, 7, 8, 10, 11, 12, 13; `docs/PRD.md` sections 8 and 9; `docs/DESIGN_NOTES.md` (wins where they differ). Depends on `plans/S0-data-copy.md` being complete. Linear project `bwdp-mcp` (P-MOO-47), milestone **S1 Core server**, issues MOO-1001 to MOO-1017.
 
+## What S0 delivered that this plan must follow
+
+- [ ] Source record types and schemas (`SourcesFile`, `SourceRecord`, `LibraryEntry`)
+  import from `src/data/source-schema.ts`. `Bwdp` and `BuildFile` stay in
+  `src/data/schema.ts`.
+- [ ] The national figure `us` is not in the group schema. That schema is `SiteGroup` in
+  `src/data/site-schema.ts`, which is strict (rejects unknown keys) and describes the
+  site's input. Add `us` in the loaded-data type, after validation.
+- [ ] Re-export `UNOFFICIAL` from `src/data/schema.ts`. Do not retype the sentence.
+- [ ] A published figure's source is the row's `sourceId`. `p:babies-born-at-a-low-weight`
+  and `p:infant-deaths-per-1-000-live-births` use different sources for the state row
+  and the county rows.
+- [ ] 583 of 2,645 place values are `q: low` placeholders (value 0, no margin, all Black
+  residents). Withhold them. Say "not published for this place". Never print 0, and do
+  not say "too few cases": the data does not say why.
+- [ ] Units: the ten measures hold rates as fractions (0.2727 is 27.27%) and income in
+  dollars. Published figures hold display numbers (19.5 is 19.5%).
+- [ ] Rows under `tables` have no unit. Do not add `%` or `$` without confirming it
+  against the site.
+- [ ] Cite-only is three sources. A row with no figure reads `See source`.
+- [ ] The faith topic's note says "Here are churches..., and national figures...". Both
+  sets of figures are now withheld. Do not show that note as if numbers follow.
+- [ ] Cite-only records store a `lastIngested` date. Output must read `not copied`.
+- [ ] Date fields are `siteBuilt`, `copiedAt`, `lastIngested`.
+- [ ] S4 note: the Census Bureau's data service now refuses requests without a key.
+
 ## Global Constraints
 
 - Never estimate, extrapolate, or forecast. Numbers come only from data/bwdp.json or live connectors.
@@ -100,6 +126,8 @@ export type ToolOutput = { text: string; envelope: Envelope; isError?: boolean }
 ---
 
 ### Task 1: Load and freeze the data
+
+S0 note: import `SourcesFile` from `src/data/source-schema.ts`. A published measure's `sourceId` is not reliable for two ids; use the row's.
 
 **Linear:** MOO-1001
 
@@ -217,6 +245,8 @@ test("topic by id or title", () => {
 
 ### Task 3: Number formatting
 
+S0 note: `NOT_AVAILABLE` must read "Not published for this place", not "too few cases".
+
 **Linear:** MOO-1003
 
 **Files:** Create `src/core/format.ts`. Test `tests/core/format.test.ts`.
@@ -250,6 +280,8 @@ test("published units are shown as stored", () => {
 ---
 
 ### Task 4: Envelope and text helpers
+
+S0 note: re-export `UNOFFICIAL` from `src/data/schema.ts` instead of declaring it again.
 
 **Linear:** MOO-1004
 
@@ -307,6 +339,8 @@ test("mdTable", () => {
 ---
 
 ### Task 5: Values with their citations
+
+S0 note: take a published figure's `source.id` from the row's `sourceId`, not from the measure ref.
 
 **Linear:** MOO-1005
 
@@ -446,6 +480,8 @@ test("every tool is well formed", () => {
 
 ### Task 7: `get_measure`
 
+S0 note: the Reliability column says `not published` for withheld values.
+
 **Linear:** MOO-1007
 
 **Files:** Create `src/server/tools/get-measure.ts`; add to `TOOLS`. Test `tests/tools/get-measure.test.ts`.
@@ -492,6 +528,8 @@ test("groups filter", () => {
 ---
 
 ### Task 8: `explain_change`
+
+S0 note: for a withheld value, say "The figure is not published for this place, so no change can be shown."
 
 **Linear:** MOO-1008
 
@@ -554,6 +592,8 @@ test("no prior figure", () => {
 ---
 
 ### Task 9: `compare_counties`
+
+S0 note: the reason for a `low` row is `not published for this place`, not "too unreliable".
 
 **Linear:** MOO-1009
 
@@ -748,6 +788,8 @@ test("find_help with a county says programs are statewide", () => {
 
 ### Task 12: `search_sources`, `get_source`, `get_data_status`, `search_library`
 
+S0 note: three sources are cite-only. Show `not copied` where their copy date would appear, including the `Copied on` column.
+
 **Linear:** MOO-1012
 
 **Files:** Create `src/core/sources.ts`, four files in `src/server/tools/`. Test `tests/tools/sources.test.ts`.
@@ -858,6 +900,8 @@ If "sickle cell" matches nothing in Milwaukee in the data, use the first conditi
 ---
 
 ### Task 14: `get_topic_brief`
+
+S0 note: `tables` rows carry no unit. Any row with no figure reads `See source`, as do the empty faith list rows. For faith, do not show the topic note as a caveat.
 
 **Linear:** MOO-1014
 
