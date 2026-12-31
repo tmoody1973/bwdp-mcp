@@ -40,11 +40,11 @@
 
 **Produces:** for each of the nine measures, the exact cells that make the top and bottom of the rate, and the margin formula, each proven against the site's state figure for both periods.
 
-- [ ] **Step 1:** Tarik requests a free key at `https://api.census.gov/data/key_signup.html` and adds it as the repository secret `CENSUS_API_KEY`. He also exports it in his own shell for this task; Claude never sees or types it.
-- [ ] **Step 2:** Confirm the service answers: one request for `group(B25003B)`, Wisconsin, 2024. **Stop here if it does not answer.**
-- [ ] **Step 3:** For `own`: owner-occupied ÷ occupied units must give 27.3% and base 134,171 (2020-2024) and 25.5% and 132,136 (2015-2019). Work out which margin formula reproduces the site's 0.9 and 0.8.
-- [ ] **Step 4:** Repeat for the other eight measures at state level. Write each recipe and its proof into the file.
-- [ ] **Step 5:** Any measure whose site figure cannot be reproduced gets a line saying so, with both numbers. It is left out of Tasks 3 to 6 and goes in the report for Jason.
+- [x] **Step 1:** Tarik requests a free key at `https://api.census.gov/data/key_signup.html` and adds it as the repository secret `CENSUS_API_KEY`. He also exports it in his own shell for this task; Claude never sees or types it.
+- [x] **Step 2:** Confirm the service answers: one request for `group(B25003B)`, Wisconsin, 2024. **Stop here if it does not answer.**
+- [x] **Step 3:** For `own`: owner-occupied ÷ occupied units must give 27.3% and base 134,171 (2020-2024) and 25.5% and 132,136 (2015-2019). Work out which margin formula reproduces the site's 0.9 and 0.8.
+- [x] **Step 4:** Repeat for the other eight measures at state level. Write each recipe and its proof into the file.
+- [x] **Step 5:** Any measure whose site figure cannot be reproduced gets a line saying so, with both numbers. It is left out of Tasks 3 to 6 and goes in the report for Jason.
 
 **Done when:** the file lists nine measures, each marked reproduced or not, with the numbers side by side.
 
@@ -56,9 +56,9 @@
 - Produces: `SourceConnector`, `RawArtifact`, `NormalizedRecord`, `ValidationReport` exactly as TECH_SPEC 6.2.
 - Produces: `LIVE_ENDPOINTS: readonly { id: string; sourceIds: string[]; urlPattern: RegExp; timeoutMs: 10000; maxBytes: 2097152; attribution: string }[]` and `allowedFetch(id: string, url: string, options?): Promise<string>` (the body as text), which throws on an unlisted address, a redirect, a non-200 answer, a slow answer or an oversized one. No error carries the query string.
 
-- [ ] **Step 1:** Failing tests: an unlisted address throws; a listed one passes through to a stubbed `fetch`; a body over 2 MB throws; an answer slower than 10 s throws.
-- [ ] **Step 2:** Implement. `pnpm audit:sources` gains a check that every entry's `sourceIds` exist in `data/sources.json`.
-- [ ] **Step 3:** `pnpm check && pnpm audit:sources` pass. Commit.
+- [x] **Step 1:** Failing tests: an unlisted address throws; a listed one passes through to a stubbed `fetch`; a body over 2 MB throws; an answer slower than 10 s throws.
+- [x] **Step 2:** Implement. `pnpm audit:sources` gains a check that every entry's `sourceIds` exist in `data/sources.json`.
+- [x] **Step 3:** `pnpm check && pnpm audit:sources` pass. Commit.
 
 ### Task 3: The Census connector
 
@@ -68,10 +68,10 @@
 - Consumes: Task 1's recipes; Task 2's `allowedFetch` and types.
 - Produces: `acsConnector: SourceConnector` with `id: "acs-summary-5yr"`, `sourceIds: ["acs-core"]`, `mode: "bulk"`, `schedule: "annual"`.
 
-- [ ] **Step 1:** Failing tests from fixtures: `parse` gives `own` for the state as 0.2727 (to four places) with base 134,171 and period `2020-2024`; a `-666666666` estimate gives no value; a `-555555555` margin gives a null margin; a missing key gives an error that does not contain the address's query string.
-- [ ] **Step 2:** Failing tests for `validate`, one per invariant in TECH_SPEC 6.2.
-- [ ] **Step 3:** Implement `fetch`, `parse`, `validate`. Record fixtures with a script step that strips `key=` before writing.
-- [ ] **Step 4:** `pnpm check` passes. Commit.
+- [x] **Step 1:** Failing tests from fixtures: `parse` gives `own` for the state as 0.2727 (to four places) with base 134,171 and period `2020-2024`; a `-666666666` estimate gives no value; a `-555555555` margin gives a null margin; a missing key gives an error that does not contain the address's query string.
+- [x] **Step 2:** Failing tests for `validate`, one per invariant in TECH_SPEC 6.2.
+- [x] **Step 3:** Implement `fetch`, `parse`, `validate`. Record fixtures with a script step that strips `key=` before writing.
+- [x] **Step 4:** `pnpm check` passes. Commit.
 
 ### Task 4: Compare with the site and write the findings
 
@@ -82,9 +82,9 @@
 - Produces: `data/checks.json` (committed, generated): `{ checkedAt: string; source: "acs-core"; findings: Finding[] }` with only outcome, ids and period for `site-withholds` rows (no Census value).
 - Produces: `data/candidate/acs-core-report.md` (not committed; attached to the pull request text).
 
-- [ ] **Step 1:** Failing tests, one per outcome, plus: a value is a match when the Census figure, rounded to the precision the site stores (four decimals for a rate and its margin, whole dollars for income), equals the site's stored figure exactly. Never compare displayed text: the site stores 0.0925 where the raw Census ratio may be 0.09246, and the two display differently.
-- [ ] **Step 2:** Implement. The report groups findings by outcome, differences first, in plain English, with both numbers and the table link.
-- [ ] **Step 3:** `pnpm check` passes. Commit.
+- [x] **Step 1:** Failing tests, one per outcome, plus: a value is a match when the Census figure, rounded to the precision the site stores (four decimals for a rate and its margin, whole dollars for income), equals the site's stored figure exactly. Never compare displayed text: the site stores 0.0925 where the raw Census ratio may be 0.09246, and the two display differently.
+- [x] **Step 2:** Implement. The report groups findings by outcome, differences first, in plain English, with both numbers and the table link.
+- [x] **Step 3:** `pnpm check` passes. Commit.
 
 ### Task 5: Say it in the answers
 
@@ -94,23 +94,23 @@
 - Consumes: `data/checks.json` (optional file; absent means no value says it was checked).
 - Produces: on each Envelope value, `check?: { outcome: Finding["outcome"]; checkedAt: string }`. In text, one line under the sources: `Checked against the Census Bureau's own data on <date>: <n> of <m> figures here match.` and, for any difference, `The Census Bureau's own data gives <x> for <place>; this server shows the site's figure.`
 
-- [ ] **Step 1:** Failing tests: with a fixture `checks.json`, `get_measure own/state` text carries the checked line and the value carries `check.outcome: "match"`; with a `value-differs` finding the second sentence appears and the served value is still the site's; without the file the text is byte-identical to today's.
-- [ ] **Step 2:** Implement. The "copied from the site on" wording stays: it is still true.
-- [ ] **Step 3:** `pnpm check`, `pnpm audit:sources`, `pnpm smoke` pass. Commit.
+- [x] **Step 1:** Failing tests: with a fixture `checks.json`, `get_measure own/state` text carries the checked line and the value carries `check.outcome: "match"`; with a `value-differs` finding the second sentence appears and the served value is still the site's; without the file the text is byte-identical to today's.
+- [x] **Step 2:** Implement. The "copied from the site on" wording stays: it is still true.
+- [x] **Step 3:** `pnpm check`, `pnpm audit:sources`, `pnpm smoke` pass. Commit.
 
 ### Task 6: Run it on a schedule
 
 **Files:** Create `.github/workflows/source-check.yml`. Modify `README.md`, `CLAUDE.md`.
 
-- [ ] **Step 1:** Workflow: monthly and by hand; `CENSUS_API_KEY` from secrets; runs `pnpm check:sources`; if `data/checks.json` changed apart from `checkedAt`, opens a pull request whose text is the report. If the Census does not answer, the run fails and opens nothing.
-- [ ] **Step 2:** Rehearse by hand. Close the rehearsal pull request unmerged.
-- [ ] **Step 3:** Commit through a pull request.
+- [x] **Step 1:** Workflow: monthly and by hand; `CENSUS_API_KEY` from secrets; runs `pnpm check:sources`; if `data/checks.json` changed apart from `checkedAt`, opens a pull request whose text is the report. If the Census does not answer, the run fails and opens nothing.
+- [x] **Step 2:** Rehearse by hand. Close the rehearsal pull request unmerged.
+- [x] **Step 3:** Commit through a pull request.
 
 ### Task 7: The first real run
 
-- [ ] **Step 1:** Run for real. Tarik reads the report and merges the pull request.
-- [ ] **Step 2:** Confirm on the live server that `get_measure own/state` carries the checked line.
-- [ ] **Step 3:** Add any differences to the note for Jason. Write the decision entry and a learning-log entry. Close the Linear issues with evidence.
+- [x] **Step 1:** Run for real. Tarik reads the report and merges the pull request.
+- [x] **Step 2:** Confirm on the live server that `get_measure own/state` carries the checked line.
+- [x] **Step 3:** Add any differences to the note for Jason. Write the decision entry and a learning-log entry. Close the Linear issues with evidence.
 
 ---
 

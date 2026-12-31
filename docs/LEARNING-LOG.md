@@ -105,4 +105,12 @@ where the source is silent, the honest value is "the source does not say".
 
 **Now believe.** A path that has never run end to end has a surprise in it, and the surprise is usually a rule of the platform, not a bug in our code. Rehearse with a harmless case before the real one arrives. When a step has to be done by a person, write that step into the thing the person will be looking at; the nightly pull request now says what to press.
 
+## 2026-12-31: The first real run met a problem the recorded answers could not show
+
+**Expected.** The Census check passed every test against answers recorded that morning, so the first real run would fetch 32 tables, compare them and open its pull request.
+
+**Happened.** It failed three times. About 9 of 32 requests to the Census failed at random that afternoon: some answered "service unavailable" after four seconds, some never answered. The same requests worked minutes earlier or later. Each failed run wrote nothing, which was the design working. A retry of up to three tries per request was added, and that was still not enough on its own; the run that succeeded did so on a later attempt. Its result was the same as the recorded one: 255 figures match, none differ.
+
+**Now believe.** Recorded answers test our arithmetic. They cannot test the other party's bad day. For anything that depends on someone else's service, decide ahead of time what a failure leaves behind (here: nothing, and the last results stay) and treat "try again later" as a normal outcome, not an error to engineer away. Finding the cause took one step that mattered: timing each request on its own, which showed the failures moved around and so were not ours.
+
 ## In my words
