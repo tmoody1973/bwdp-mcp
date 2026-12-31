@@ -305,3 +305,30 @@
   args: { need: "food stamps" }
   expect:
     textOrder: ["(not the site's): Food and child care.", "**ACCESS Wisconsin**"]
+- id: gq-25
+  q: How is Black Wisconsin doing on housing?
+  tool: get_topic_brief
+  args: { topic: "housing" }
+  expect:
+    headlineIncludes: "27.3%"
+    textOrder: ["### Next step", "**HUD-approved housing counselors**", "Always confirm details with the program.", "[1] Source:"]
+- id: gq-26
+  q: What does the data say about faith?
+  tool: get_topic_brief
+  args: { topic: "faith" }
+  expect:
+    textIncludes: ["See source", "may be cited but not copied", "(not copied)"]
+- id: gq-brief-care
+  q: What about childcare for Black families?
+  tool: get_topic_brief
+  args: { topic: "childcare" }
+  expect:
+    headlineIncludes: "43.5% (Fiscal 2024, use with caution)."
+    textIncludes: ["Figures marked \"use with caution\" carry the site's own reliability flag."]
+- id: gq-brief-unknown-topic
+  q: Tell me about astronomy.
+  tool: get_topic_brief
+  args: { topic: "astronomy" }
+  expect:
+    isError: true
+    textIncludes: ["No topic matches \"astronomy\".", "diaspora (Black Diaspora)"]
