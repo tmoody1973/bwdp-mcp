@@ -8,7 +8,7 @@ Unofficial experiment by Tarik Moody. Data from the Black Wisconsin Data Project
 - Nothing is estimated or forecast.
 - It is not deployed yet. There is no hosted address to connect to. You run it on your own computer.
 
-One gap to know about: the list of places from `list_catalog` shows each place's Black resident count without a source or period beside it.
+One gap to know about: the list of places from `list_catalog` shows each place's Black resident count with its period but no source. The site also publishes a second, larger statewide count, and its data does not state here how the two differ.
 
 ## Tools
 

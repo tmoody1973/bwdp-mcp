@@ -12,7 +12,7 @@ import { getDataStatus } from "./tools/get-data-status.js";
 import { getMeasure } from "./tools/get-measure.js";
 import { getSource } from "./tools/get-source.js";
 import { TOOLS } from "./tools/index.js";
-import { listCatalog } from "./tools/list-catalog.js";
+import { listCatalog, twoCountsNote } from "./tools/list-catalog.js";
 
 const SERVER_NAME = "Black Wisconsin Data";
 const SITE_URL = "https://data.fieldsinstitute.org/";
@@ -24,10 +24,7 @@ export const RESOURCE_TEMPLATES = [
 ];
 
 /** The data stores no table or link for a place's population counts; the site's definition is not loaded. */
-const COUNT_NOTES = [
-  "The site does not state a source table or link for this count.",
-  "The site does not publish a link for this count.",
-];
+const COUNT_NOTE = "The site does not state a source table or link for the resident counts.";
 
 function placeDocument(ds: Dataset, place: Place): ToolOutput {
   const found = allMeasures(ds).filter((m) => m.kind === "place")
@@ -36,17 +33,18 @@ function placeDocument(ds: Dataset, place: Place): ToolOutput {
   const headline = `${place.name}: ${num(place.pop)} residents, ${num(place.black)} Black residents `
     + `(${ds.bwdp.meta.period}).`;
   const missing = found.filter((f) => f.values.length === 0).map((f) => noFigure(f.measure.title, place.name));
+  const countNotes = [COUNT_NOTE, ...(place.id === "state" ? [twoCountsNote(ds)] : [])];
   const caveats = [
     ...noteCaveats(ds, values),
     ...(values.some((v) => v.reliability === "care") ? [CARE_CAVEAT] : []),
   ];
   const blocks = [
-    [headline, ...COUNT_NOTES].join("\n"), values.length > 0 ? figureTable(values) : "", missing.join("\n"),
+    [headline, ...countNotes].join("\n"), values.length > 0 ? figureTable(values) : "", missing.join("\n"),
     sourceLines(values).join("\n"), caveats.join("\n"), dataLine(ds),
   ];
   return {
     text: blocks.filter(Boolean).join("\n\n"),
-    envelope: { ...baseEnvelope(ds, "none", { place: place.id }), headline, values, caveats: [...COUNT_NOTES, ...caveats] },
+    envelope: { ...baseEnvelope(ds, "none", { place: place.id }), headline, values, caveats: [...countNotes, ...caveats] },
   };
 }
 

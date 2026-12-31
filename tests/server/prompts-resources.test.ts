@@ -125,10 +125,12 @@ test("place resource shows the data's counts and every place measure for Black r
 test("the state's counts carry their period and say what the site does not state", () => {
   const state = ds.placeById.get("state")!;
   const lines = markdown("bwdp://places/state").split("\n");
+  const [any, perPlace] = [num(ds.bwdp.more.any), num(state.black)];
   expect(lines.slice(0, 3)).toEqual([
     `${state.name}: ${num(state.pop)} residents, ${num(state.black)} Black residents (${ds.bwdp.meta.period}).`,
-    "The site does not state a source table or link for this count.",
-    "The site does not publish a link for this count.",
+    "The site does not state a source table or link for the resident counts.",
+    `The site publishes two statewide counts of Black residents, ${any} and ${perPlace}, `
+      + "and its data does not state here how they differ.",
   ]);
   expect(json("bwdp://places/state").caveats.slice(0, 2)).toEqual(lines.slice(1, 3));
 });

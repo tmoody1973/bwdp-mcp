@@ -31,10 +31,17 @@ function measureTable(measures: MeasureRef[]): Table {
   };
 }
 
+/** The data gives the per-place count no definition, so it is never printed under the other count's label. */
+export function twoCountsNote(ds: Dataset): string {
+  return `The site publishes two statewide counts of Black residents, ${num(ds.bwdp.more.any)} and `
+    + `${num(ds.placeById.get("state")!.black)}, and its data does not state here how they differ.`;
+}
+
 function placeTable(ds: Dataset): Table {
   return {
-    title: "Places", heads: ["id", "name", "Black residents"],
+    title: "Places", heads: ["id", "name", `Black residents (per-place count, ${ds.bwdp.meta.period})`],
     rows: ds.bwdp.places.map((p) => [p.id, p.name, num(p.black)]),
+    note: twoCountsNote(ds),
   };
 }
 
