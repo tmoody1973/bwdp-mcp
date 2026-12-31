@@ -1,7 +1,7 @@
 /** The HTTP app: `/mcp` behind a rate limit, `/healthz`, and nothing else (TECH_SPEC 7.1). */
 import { createMcpExpressApp } from "@modelcontextprotocol/express";
 import { toNodeHandler } from "@modelcontextprotocol/node";
-import { createMcpHandler } from "@modelcontextprotocol/server";
+import { createMcpHandler, localhostAllowedHostnames, validateHostHeader } from "@modelcontextprotocol/server";
 import cors from "cors";
 import type { Server } from "node:http";
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from "express";
@@ -142,12 +142,28 @@ const failed: ErrorRequestHandler = (error: unknown, _req, res, next) => {
 
 const logSdkError = (error: Error) => console.error(`MCP: ${logSafe(error.message, MAX_ERROR_TEXT)}`);
 
-/** The SDK's app does the JSON parsing. No Host or Origin check in S1: the data is public and read-only. */
-function mcpRoute(ds: Dataset): Express {
+const allowedHostnames = (publicServerUrl: string | null): string[] =>
+  [...(publicServerUrl === null ? [] : [new URL(publicServerUrl).hostname]), ...localhostAllowedHostnames()];
+
+/**
+ * Stops DNS rebinding: a hostile page whose own domain name is pointed at our address still sends that name as Host.
+ * The SDK's middleware repeats the caller's Host in its answer and logs nothing, so only its check is used.
+ */
+function checkHost(hostnames: string[]): RequestHandler {
+  return (req, res, next) => {
+    if (validateHostHeader(req.headers.host, hostnames).ok) return next();
+    console.error(`Host refused: ${logSafe(req.headers.host ?? "")}`);
+    res.status(403).json(jsonRpcError(-32000, "Host not allowed"));
+  };
+}
+
+/** The SDK's app does the JSON parsing. Origin is not checked, on purpose: decision 010. */
+function mcpRoute(ds: Dataset, allowedHosts: string[]): Express {
   const options = { maxRequestBodySize: BODY_LIMIT_BYTES };
   const handler = createMcpHandler(() => createServer(ds), { ...options, onerror: logSdkError });
   const node = toNodeHandler(handler, { ...options, onerror: logSdkError });
-  const app = createMcpExpressApp({ host: "0.0.0.0", jsonLimit: "1mb" });
+  // checkHost has already run; without this list the SDK warns at start-up that nothing checks the Host.
+  const app = createMcpExpressApp({ host: "0.0.0.0", allowedHosts, jsonLimit: "1mb" });
   app.disable("x-powered-by");
   app.all("/mcp", (req, res) => {
     if (req.method !== "POST")
@@ -164,10 +180,12 @@ function mcpRoute(ds: Dataset): Express {
   return app;
 }
 
-type AppOptions = { limitPerMinute?: number; now?: () => number; trustProxyHops?: number; commit?: string };
+type AppOptions = { limitPerMinute?: number; now?: () => number } & Partial<Omit<Config, "port">>;
 
 export function createHttpApp(ds: Dataset, opts: AppOptions = {}): Express {
-  const { limitPerMinute = LIMIT_PER_MINUTE, now = () => performance.now(), trustProxyHops = 0, commit = NO_COMMIT } = opts;
+  const { limitPerMinute = LIMIT_PER_MINUTE, now = () => performance.now() } = opts;
+  const { publicServerUrl = null, trustProxyHops = 0, commit = NO_COMMIT } = opts;
+  const hostnames = allowedHostnames(publicServerUrl);
   const app = express();
   app.disable("x-powered-by");
   app.enable("strict routing");
@@ -178,8 +196,9 @@ export function createHttpApp(ds: Dataset, opts: AppOptions = {}): Express {
   const { buildId, siteBuilt } = ds.build;
   const health = { ok: true, buildId, siteBuilt, tools: TOOLS.length, commit };
   app.get("/healthz", openCors, (_req, res) => void res.json(health));
-  // The limit comes before the body is read, so unreadable requests count too.
-  app.all("/mcp", openCors, logRequest, rateLimit(limitPerMinute, now), mcpRoute(ds));
+  // The Host check is first, so a preflight is covered. The limit comes before the body is read, so unreadable
+  // requests count too.
+  app.all("/mcp", checkHost(hostnames), openCors, logRequest, rateLimit(limitPerMinute, now), mcpRoute(ds, hostnames));
   app.use((_req, res) => void res.status(404).type("text").send("Not found"));
   app.use(failed);
   return app;

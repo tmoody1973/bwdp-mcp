@@ -398,25 +398,26 @@ Mode counts: 9 live, 21 bulk, 17 manual. The audit script (`pnpm audit:sources`)
 // src/server/http.ts (shape)
 const handler = createMcpHandler(() => createServer(ds), { maxRequestBodySize, onerror });
 const node = toNodeHandler(handler, { maxRequestBodySize, onerror });
-const mcp = createMcpExpressApp({ host: "0.0.0.0", jsonLimit: "1mb" });
+const mcp = createMcpExpressApp({ host: "0.0.0.0", allowedHosts, jsonLimit: "1mb" });
 mcp.all("/mcp", (req, res) => node(req, res, req.body));
 
 const app = express();                 // outer app, so the limit runs before the body is read
 app.set("trust proxy", trustProxyHops); // TRUST_PROXY_HOPS, default 0
 app.get("/healthz", openCors, health); // { ok, buildId, siteBuilt, tools, commit }
-app.all("/mcp", openCors, logRequest, rateLimit, mcp);
+app.all("/mcp", checkHost, openCors, logRequest, rateLimit, mcp);
 app.use(notFound);                     // plain 404
 app.use(failed);                       // fixed JSON-RPC error, detail to stderr
 
 // src/main.ts
 serveStdio(() => createServer(ds));    // --stdio
-createHttpApp(ds).listen(port, "0.0.0.0");
+createHttpApp(ds, options).listen(port, "0.0.0.0"); // port and options come from readConfig
 ```
 
 - **Routes.** `/mcp` (POST; other methods 405 with `Allow`; OPTIONS is the CORS preflight) and `/healthz` (GET). Anything else is 404. A JSON-RPC batch (array body) is refused with 400: one request is one call, so the rate limit means what it says. A POST whose body our parser did not read (not `application/json`) is refused with 415, so the SDK never parses a body itself.
 - **Health check.** `{ ok, buildId, siteBuilt, tools, commit }`. `commit` is the first 7 characters of `GIT_COMMIT`, or of `SOURCE_COMMIT` (set by Coolify) when that is unset. A value that is not 7 to 40 hex characters shows as `"unknown"`.
 - **CORS.** `origin: "*"`, `allowedHeaders: ["*"]`, `exposedHeaders: ["Mcp-Session-Id"]`, never credentials.
-- **Host and Origin.** Not validated in S1: the data is public and read-only, and the SDK warns on stderr.
+- **Host.** A `/mcp` request whose `Host` is not the hostname of `PUBLIC_SERVER_URL`, `localhost`, `127.0.0.1` or `[::1]` (any port) gets 403 and a log line, before anything else runs. Without `PUBLIC_SERVER_URL`, only the three local names pass. `/healthz` answers any `Host`.
+- **Origin.** Not checked, on purpose (decision 010).
 - **Bodies.** 1 MB at most.
 - **Proxy trust.** The rate limit keys on the socket address unless `TRUST_PROXY_HOPS` (0 to 2, default 0) says how many proxies in front append to `X-Forwarded-For`.
 - **Settings.** `PORT` (default 3001). `PUBLIC_SERVER_URL` must be an `https:` address when `NODE_ENV=production`, or start-up stops. Start-up also stops when `data/bwdp.json` does not match the checksum in `data/build.json`.
@@ -426,8 +427,13 @@ createHttpApp(ds).listen(port, "0.0.0.0");
 
 **Deferred to S2 (must be done before the server is reachable from the internet)**
 
-- Host and Origin validation (`allowedHosts`).
-- A decision on CORS `*`.
+Done in code (MOO-1022):
+
+- Host validation: `checkHost` in `src/server/http.ts` refuses any other `Host` with 403, using the SDK's `validateHostHeader`.
+- CORS stays `*` without credentials, and `Origin` is not checked: decision 010.
+
+Still to verify on the live box (MOO-1025):
+
 - The container port is not published; only the proxy reaches it.
 - `PUBLIC_SERVER_URL` is set in Coolify.
 - `TRUST_PROXY_HOPS=1` is set in Coolify.
@@ -981,8 +987,7 @@ Also useful: a deny rule for edits to `data/bwdp.json` (regenerate only), and `/
 
 Before the server is reachable from the internet (section 7.1):
 
-- Host and Origin validation (`allowedHosts`).
-- A decision on CORS `*`.
+- Host validation and the decision on CORS `*`: done in code (MOO-1022).
 - The container port is not published; only the proxy reaches it.
 - `PUBLIC_SERVER_URL` is set in Coolify.
 - `TRUST_PROXY_HOPS=1` is set in Coolify.

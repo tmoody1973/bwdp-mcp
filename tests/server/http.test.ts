@@ -223,9 +223,9 @@ test("headers must arrive well before the whole request", () => {
 });
 
 /** Write exactly these header bytes (latin1) and body: fetch would tidy or refuse them. */
-function rawPost(url: string, headers: string[], body: Buffer): Promise<{ status: number; bytes: number; text: string }> {
+function rawPost(url: string, headers: string[], body: Buffer, host = "127.0.0.1"): Promise<{ status: number; bytes: number; text: string }> {
   const chunked = headers.some((line) => /^transfer-encoding:/i.test(line));
-  const head = ["POST /mcp HTTP/1.1", "Host: x", "Connection: close", "Accept: application/json, text/event-stream",
+  const head = ["POST /mcp HTTP/1.1", `Host: ${host}`, "Connection: close", "Accept: application/json, text/event-stream",
     ...headers, ...(chunked ? [] : [`Content-Length: ${body.length}`])].join("\r\n") + "\r\n\r\n";
   const payload = chunked
     ? Buffer.concat([Buffer.from(body.length.toString(16) + "\r\n"), body, Buffer.from("\r\n0\r\n\r\n")])
@@ -313,6 +313,78 @@ test("the request log names only the JSON-RPC methods the server handles", async
   await vi.waitFor(() => expect(lines()).toHaveLength(5));
   expect(lines().map((line) => line.split(" ")[2])).toEqual(
     ["OTHER", "OTHER", "OTHER", "notifications", "resources/templates/list"]);
+});
+
+const PUBLIC = { publicServerUrl: "https://bwdp.moodyco.dev/mcp" };
+const callWithHost = (url: string, host: string, headers: string[] = []) =>
+  rawPost(url, [JSON_TYPE, ...headers], Buffer.from(JSON.stringify(listCall(1))), host);
+
+test.each<[host: string, opts: { publicServerUrl?: string }]>([
+  ["evil.example", PUBLIC], ["evil.example:3001", PUBLIC], ["bwdp.moodyco.dev.evil.example", PUBLIC],
+  ["x.bwdp.moodyco.dev", PUBLIC], ["", PUBLIC], ["not a host", PUBLIC],
+  ["bwdp.moodyco.dev", {}], ["evil.example", {}],
+])("Host %j with %j gets 403 and no tool runs", async (host, opts) => {
+  quiet();
+  const run = vi.spyOn(listCatalog, "run");
+  const s = await start(opts);
+  const r = await callWithHost(s.url, host);
+  expect(r.status).toBe(403);
+  expect(r.text).toContain('{"jsonrpc":"2.0","error":{"code":-32000,"message":"Host not allowed"},"id":null}');
+  expect(run).not.toHaveBeenCalled();
+});
+
+test.each<[host: string, opts: { publicServerUrl?: string }]>([
+  ["bwdp.moodyco.dev", PUBLIC], ["bwdp.moodyco.dev:443", PUBLIC], ["BWDP.moodyco.dev", PUBLIC],
+  ["bwdp.moodyco.dev", { publicServerUrl: "https://bwdp.moodyco.dev:8443/mcp" }],
+  ["localhost:3001", PUBLIC], ["127.0.0.1", PUBLIC], ["[::1]:9999", PUBLIC],
+  ["localhost", {}], ["127.0.0.1:1", {}], ["[::1]", {}],
+])("Host %j with %j is answered", async (host, opts) => {
+  quiet();
+  const run = vi.spyOn(listCatalog, "run");
+  const s = await start(opts);
+  expect((await callWithHost(s.url, host)).status).toBe(200);
+  expect(run).toHaveBeenCalledOnce();
+});
+
+test("a foreign Origin with a correct Host gets a normal answer", async () => {
+  quiet();
+  const s = await start(PUBLIC);
+  const r = await callWithHost(s.url, "bwdp.moodyco.dev", ["Origin: https://example.org"]);
+  expect(r.status).toBe(200);
+  expect(r.text).toContain("21 topics");
+  expect(r.text).toMatch(/^access-control-allow-origin: \*\r$/im);
+  expect(r.text).not.toMatch(/access-control-allow-credentials/i);
+});
+
+test("a preflight with a foreign Host is refused too", async () => {
+  quiet();
+  const s = await start(PUBLIC);
+  const status = await new Promise((resolve, reject) => {
+    request(s.url + "/mcp", { method: "OPTIONS", headers: { host: "evil.example" } }, (r) => {
+      r.resume();
+      resolve(r.statusCode);
+    }).on("error", reject).end();
+  });
+  expect(status).toBe(403);
+});
+
+test("the health check answers any Host", async () => {
+  const s = await start(PUBLIC);
+  const status = await new Promise((resolve, reject) => {
+    request(s.url + "/healthz", { headers: { host: "10.0.0.7:3001" } }, (r) => {
+      r.resume();
+      resolve(r.statusCode);
+    }).on("error", reject).end();
+  });
+  expect(status).toBe(200);
+});
+
+test("a refused Host is logged short and without control characters", async () => {
+  const log = quiet();
+  const s = await start(PUBLIC);
+  await callWithHost(s.url, "evil\x9b31m" + "x".repeat(500));
+  const lines = log.mock.calls.map(([line]) => String(line));
+  expect(lines).toEqual([`Host refused: evil?31m${"x".repeat(56)}`]);
 });
 
 test("CORS answers a preflight without credentials", async () => {

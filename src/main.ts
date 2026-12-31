@@ -26,8 +26,8 @@ function runStdio(ds: Dataset): void {
 }
 
 function runHttp(ds: Dataset): void {
-  const { port, trustProxyHops, commit } = readConfig(process.env);
-  const server = createHttpApp(ds, { trustProxyHops, commit }).listen(port, HOST, (error?: Error) => {
+  const { port, ...options } = readConfig(process.env);
+  const server = createHttpApp(ds, options).listen(port, HOST, (error?: Error) => {
     if (error) fail(error);
     const address = server.address();
     const bound = typeof address === "object" && address !== null ? address.port : port;
