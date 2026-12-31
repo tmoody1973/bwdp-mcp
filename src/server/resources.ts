@@ -23,23 +23,30 @@ export const RESOURCE_TEMPLATES = [
   "bwdp://topics/{id}", "bwdp://places/{fips}", "bwdp://measures/{id}", "bwdp://sources/{id}",
 ];
 
+/** The data stores no table or link for a place's population counts; the site's definition is not loaded. */
+const COUNT_NOTES = [
+  "The site does not state a source table or link for this count.",
+  "The site does not publish a link for this count.",
+];
+
 function placeDocument(ds: Dataset, place: Place): ToolOutput {
   const found = allMeasures(ds).filter((m) => m.kind === "place")
     .map((measure) => ({ measure, values: valuesFor(ds, place, measure, ["black"]) }));
   const values = found.flatMap((f) => f.values);
-  const headline = `${place.name}: ${num(place.pop)} residents, ${num(place.black)} Black residents.`;
+  const headline = `${place.name}: ${num(place.pop)} residents, ${num(place.black)} Black residents `
+    + `(${ds.bwdp.meta.period}).`;
   const missing = found.filter((f) => f.values.length === 0).map((f) => noFigure(f.measure.title, place.name));
   const caveats = [
     ...noteCaveats(ds, values),
     ...(values.some((v) => v.reliability === "care") ? [CARE_CAVEAT] : []),
   ];
   const blocks = [
-    headline, values.length > 0 ? figureTable(values) : "", missing.join("\n"),
+    [headline, ...COUNT_NOTES].join("\n"), values.length > 0 ? figureTable(values) : "", missing.join("\n"),
     sourceLines(values).join("\n"), caveats.join("\n"), dataLine(ds),
   ];
   return {
     text: blocks.filter(Boolean).join("\n\n"),
-    envelope: { ...baseEnvelope(ds, "none", { place: place.id }), headline, values, caveats },
+    envelope: { ...baseEnvelope(ds, "none", { place: place.id }), headline, values, caveats: [...COUNT_NOTES, ...caveats] },
   };
 }
 
@@ -90,6 +97,17 @@ const STATIC: Record<string, (ds: Dataset) => ToolOutput> = {
   "bwdp://about": aboutDocument,
 };
 
+/** What a host shows beside each address: wording only, no data facts. */
+const LABELS: Record<string, { title: string; description: string }> = {
+  "bwdp://catalog": { title: "Catalog", description: "The topics, measures and places the tools accept, with their ids." },
+  "bwdp://sources/status": { title: "Source status", description: "How new each tracked source is and when it was copied." },
+  "bwdp://about": { title: "About this server", description: "What this server is, who runs it and which data build it holds." },
+  "bwdp://topics/{id}": { title: "Topic brief", description: "The statewide brief for one topic." },
+  "bwdp://places/{fips}": { title: "Place", description: "Population counts and headline figures for one place." },
+  "bwdp://measures/{id}": { title: "Measure", description: "One measure for the whole state." },
+  "bwdp://sources/{id}": { title: "Source", description: "The record for one source." },
+};
+
 function decode(part: string): string | null {
   try {
     return decodeURIComponent(part);
@@ -129,9 +147,9 @@ function respond(ds: Dataset, uri: string) {
 
 export function registerResources(server: McpServer, ds: Dataset): void {
   const read = (uri: URL) => respond(ds, uri.href);
-  for (const uri of STATIC_RESOURCES) server.registerResource(uri.slice("bwdp://".length), uri, {}, read);
+  for (const uri of STATIC_RESOURCES) server.registerResource(uri.slice("bwdp://".length), uri, LABELS[uri]!, read);
   for (const uri of RESOURCE_TEMPLATES) {
     const name = uri.slice("bwdp://".length);
-    server.registerResource(name, new ResourceTemplate(uri, { list: undefined }), {}, read);
+    server.registerResource(name, new ResourceTemplate(uri, { list: undefined }), LABELS[uri]!, read);
   }
 }
