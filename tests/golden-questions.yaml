@@ -261,3 +261,47 @@
   expect:
     headlineIncludes: "0 source(s) match."
     textIncludes: ["\"yacht repair\""]
+- id: gq-24
+  q: Are there sickle cell studies in Milwaukee I could join?
+  tool: search_clinical_trials
+  args: { condition: "sickle cell", city: "Milwaukee" }
+  expect:
+    headlineIncludes: "3 of 890 studies match condition \"sickle cell\" in Milwaukee."
+    textOrder:
+      - "made on 2026-12-31. A study may have closed or changed since"
+      - "https://clinicaltrials.gov/study/NCT"
+      - "confirm on the study page."
+- id: gq-trials-none
+  q: Is there a study on yacht sickness in Milwaukee?
+  tool: search_clinical_trials
+  args: { condition: "yacht sickness", city: "Milwaukee" }
+  expect:
+    headlineIncludes: "0 of 890 studies match condition \"yacht sickness\" in Milwaukee."
+    textIncludes: ["Search ClinicalTrials.gov: https://clinicaltrials.gov/"]
+- id: gq-trials-unknown-city
+  q: What studies are there in Milwakee?
+  tool: search_clinical_trials
+  args: { city: "Milwakee" }
+  expect:
+    isError: true
+    textIncludes: ["Did you mean: Milwaukee?"]
+- id: gq-trials-city
+  q: What health studies are there in Madison?
+  tool: search_clinical_trials
+  args: { city: "Madison" }
+  expect:
+    headlineIncludes: "studies match in Madison."
+    textIncludes: ["Showing the first 20 of ", "Who joined studies held only in Wisconsin"]
+- id: gq-help-rent
+  q: I need help with rent.
+  tool: find_help
+  args: { need: "help with rent" }
+  expect:
+    headlineIncludes: "No listing uses the word \"rent\". 1 listed under the nearest need."
+    textOrder: ["Nearest listed need, from this project's own word list (not the site's): Buying or keeping a home.", "**HUD-approved housing counselors**", "Needs listed:"]
+- id: gq-help-food-stamps
+  q: Where do I get food stamps?
+  tool: find_help
+  args: { need: "food stamps" }
+  expect:
+    textOrder: ["(not the site's): Food and child care.", "**ACCESS Wisconsin**"]
