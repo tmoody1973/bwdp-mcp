@@ -9,7 +9,11 @@ export type EnvelopeValue = {
   source: { id: string; name: string; url: string; table?: string; period: string;
             lastIngested: string; ingestKind: "site-copy" | "connector" };
   /** Present only when the scheduled check has a result for exactly this figure. */
-  check?: { outcome: Finding["outcome"]; checkedAt: string };
+  check?: {
+    outcome: Finding["outcome"]; checkedAt: string;
+    /** Only where the two differ: what the Census Bureau's data gives. `value` above stays the site's. */
+    census?: { value: number; margin: number | null };
+  };
 };
 export type Cell = string | { t: string; u: string };   // a cell is text, or a link
 export type Envelope = {

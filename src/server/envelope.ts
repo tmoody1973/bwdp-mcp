@@ -97,30 +97,42 @@ export function sourceRefs(values: EnvelopeValue[]): string[] {
   return values.map((value) => sources.get(sourceKey(value))!.ref);
 }
 
-/** What differs, by outcome. `match` and these two are the compared outcomes; the others are never counted. */
-const DIFFERENCE: Partial<Record<NonNullable<EnvelopeValue["check"]>["outcome"], string>> = {
-  "value-differs": "figure", "margin-differs": "margin of error",
-};
-
 /** Past this many, naming each difference would push a long answer over its size budget. */
-const MAX_NAMED = 20;
+const MAX_NAMED = 15;
 
-/** One line saying how the answer's compared figures fared, or nothing when none was compared. */
+/** Both figures, written as the answer's table writes them. */
+function differenceSentence(v: EnvelopeValue): string {
+  const { outcome, census } = v.check!;
+  const margin = outcome === "margin-differs";
+  const ours = margin ? formatMargin(v.margin, v.unit) : v.display;
+  const theirs = margin
+    ? (census!.margin === null ? "none" : formatMargin(census!.margin, v.unit))
+    : formatValue(census!.value, v.unit);
+  const hidden = ours === theirs ? " (they differ only past the digits shown)" : "";
+  const [shows, above] = margin
+    ? [`the site's margin of error is ${ours}`, "figures above are"] : [`the site shows ${ours}`, "figure above is"];
+  return `For ${v.measureTitle} in ${v.placeName} (${v.source.period}), ${shows} and the Census Bureau's data `
+    + `gives ${theirs}${hidden}; the ${above} the site's.`;
+}
+
+/**
+ * One line saying how the answer's compared figures fared, or nothing when none was compared. A figure the
+ * Census publishes none for was looked up but not compared, so it is not counted.
+ */
 function checkedLines(values: EnvelopeValue[]): string[] {
   const compared = [...new Map(values
-    .filter((v) => v.check && (v.check.outcome === "match" || DIFFERENCE[v.check.outcome]))
+    .filter((v) => v.check && (v.check.outcome === "match" || v.check.census))
     .map((v) => [JSON.stringify([v.placeId, v.measureId, v.group]), v] as const)).values()];
   const [first] = compared;
   if (!first) return [];
   const total = compared.length;
-  const differing = compared.filter((v) => v.check!.outcome !== "match");
-  const matching = total - differing.length;
-  const noun = `Black-resident figure${total === 1 ? "" : "s"}`;
-  const count = differing.length === 0
-    ? (total === 1 ? `the ${noun} here matches.` : `the ${total} ${noun} here match.`)
-    : `${matching} of ${total === 1 ? "" : "the "}${total} ${noun} here ${total === 1 ? "matches" : "match"}.`;
-  const sentences = differing.slice(0, MAX_NAMED).map((v) => `For ${v.measureTitle} in ${v.placeName} (${v.source.period}), `
-    + `the Census Bureau's ${DIFFERENCE[v.check!.outcome]} is different; the figure shown is the site's.`);
+  const differing = compared.filter((v) => v.check!.census);
+  const [noun, verb] = total === 1
+    ? ["Census survey figure for Black residents", "matches"] : ["Census survey figures for Black residents", "match"];
+  const count = differing.length > 0
+    ? `${total - differing.length} of ${total === 1 ? "" : "the "}${total} ${noun} here ${verb}.`
+    : `the ${total === 1 ? "" : `${total} `}${noun} here ${verb}.`;
+  const sentences = differing.slice(0, MAX_NAMED).map(differenceSentence);
   const rest = differing.length - sentences.length;
   if (rest > 0) sentences.push(`${rest} more differ in the same way or in their margin of error; `
     + "structuredContent.values marks each one.");

@@ -477,7 +477,8 @@ type EnvelopeValue = {
   margin: number | null; reliability: "ok" | "care" | "low" | "unflagged"; base: number | null;
   source: { id: string; name: string; url: string; table?: string; period: string;
             lastIngested: string; ingestKind: "site-copy" | "connector" };
-  check?: { outcome: "match" | "value-differs" | "margin-differs" | "census-has-none"; checkedAt: string };
+  check?: { outcome: "match" | "value-differs" | "margin-differs" | "census-has-none"; checkedAt: string;
+            census?: { value: number; margin: number | null } };
 };
 type Cell = string | { t: string; u: string };   // a cell is text, or a link
 type Envelope = {
@@ -498,7 +499,7 @@ type Envelope = {
 };
 ```
 
-`check` is on a value only when the scheduled source check (`data/checks.json`) has a result for exactly that figure: a Black current or prior figure of a Census core measure whose value, margin and period are still the ones the check compared. Other values have no `check` key. When an answer holds at least one compared figure (`match`, `value-differs`, `margin-differs`), one line under the sources says on what date and how many match, then names each that differs (measure, place, period; the first 20, then a count). The figure shown is always the site's.
+`check` is on a value only when the scheduled source check (`data/checks.json`) has a result for exactly that figure: a Black current or prior figure of a Census core measure whose value, margin and period are still the ones the check compared. Other values have no `check` key. When an answer holds at least one compared figure (`match`, `value-differs`, `margin-differs`), one line under the sources says on what date and how many match, then, for each that differs, names the measure, place and period and gives the site's figure and the Census Bureau's (or both margins of error); past 15 it gives a count. `check.census` carries the same Census figures, only where the two differ. The figure served is always the site's.
 
 ### 7.4 Tool annotations
 

@@ -101,7 +101,7 @@ describe("answers", () => {
     const o = own(withChecks([ownB()]));
     const lines = o.text.split("\n");
     const at = lines.findIndex((line) => line.startsWith(LINE));
-    expect(lines[at]).toBe(`${LINE}the Black-resident figure here matches.`);
+    expect(lines[at]).toBe(`${LINE}the Census survey figure for Black residents here matches.`);
     expect(lines[at - 1]).toMatch(/^\[2\] Source: |^\[1\] Source: /);
     expect(o.text).toContain("copied from the site on");
     const [black, prior] = ["black", "prior"].map((g) => o.envelope.values.find((v) => v.group === g)!);
@@ -111,35 +111,66 @@ describe("answers", () => {
 
   test("several matches are counted, and other groups are never checked", () => {
     const o = own(checked, ["black", "prior", "white"]);
-    expect(checkedLine(o.text)).toBe(`${LINE}the 2 Black-resident figures here match.`);
+    expect(checkedLine(o.text)).toBe(`${LINE}the 2 Census survey figures for Black residents here match.`);
     expect(o.envelope.values.find((v) => v.group === "white")).not.toHaveProperty("check");
   });
 
-  test("a value difference is named and the site's figure stays", () => {
-    const o = own(withChecks([differs(ownB()), ownPb()]));
-    expect(checkedLine(o.text)).toBe(`${LINE}1 of the 2 Black-resident figures here match. `
-      + "For Homeownership rate in Wisconsin (2020-2024), the Census Bureau's figure is different; "
-      + "the figure shown is the site's.");
+  const OWN = "For Homeownership rate in Wisconsin (2020-2024), ";
+  const censusOwn = (v: number, m: number | null, outcome: "value-differs" | "margin-differs"): Dataset =>
+    withChecks([{ ...ownB(), outcome, census: { v, m } }, ownPb()]);
+  const summary = `${LINE}1 of the 2 Census survey figures for Black residents here match. `;
+
+  test("a value difference gives both figures and the site's one is served", () => {
+    const o = own(censusOwn(0.279, ownB().site!.m, "value-differs"));
+    expect(checkedLine(o.text)).toBe(`${summary}${OWN}the site shows 27.3% and the Census Bureau's data gives 27.9%; `
+      + "the figure above is the site's.");
     const black = o.envelope.values.find((v) => v.group === "black")!;
-    expect([black.value, black.check?.outcome]).toEqual([ownB().site!.v, "value-differs"]);
-    expect(`${o.text}${JSON.stringify(o.envelope)}`).not.toMatch(/12\.3%|0\.123456/);
+    expect(black.value).toBe(ownB().site!.v);
+    expect(black.check).toEqual(
+      { outcome: "value-differs", checkedAt: CHECKED_AT, census: { value: 0.279, margin: ownB().site!.m } });
   });
 
-  test("a margin difference is not a match", () => {
-    const o = own(withChecks([{ ...ownB(), outcome: "margin-differs", census: { v: ownB().site!.v, m: 0.5 } }]));
-    expect(checkedLine(o.text)).toBe(`${LINE}0 of 1 Black-resident figure here matches. `
-      + "For Homeownership rate in Wisconsin (2020-2024), the Census Bureau's margin of error is different; "
-      + "the figure shown is the site's.");
+  test("a margin difference gives both margins", () => {
+    const o = own(censusOwn(ownB().site!.v, 0.012, "margin-differs"));
+    expect(checkedLine(o.text)).toBe(`${summary}${OWN}the site's margin of error is 0.9% and the Census Bureau's `
+      + "data gives 1.2%; the figures above are the site's.");
   });
 
-  test("past twenty differences the rest are counted, not listed", () => {
+  test("a margin the Census does not give is said plainly", () => {
+    const o = own(censusOwn(ownB().site!.v, null, "margin-differs"));
+    expect(checkedLine(o.text)).toContain("and the Census Bureau's data gives none; the figures above");
+  });
+
+  test("a difference too small to show at the printed precision says so", () => {
+    const o = own(censusOwn(ownB().site!.v + 0.0001, ownB().site!.m, "value-differs"));
+    expect(checkedLine(o.text)).toContain("gives 27.3% (they differ only past the digits shown); the figure above");
+  });
+
+  test("one differing figure alone keeps the singular", () => {
+    const o = own(censusOwn(0.279, ownB().site!.m, "value-differs"), ["black"]);
+    expect(checkedLine(o.text)).toMatch(/: 0 of 1 Census survey figure for Black residents here matches\. For /);
+  });
+
+  test("dollars are written to the dollar", () => {
+    const income = find("state", "income", "b");
+    const data = withChecks([{ ...income, outcome: "value-differs", census: { v: 12345, m: income.site!.m } }]);
+    const o = getMeasure.run(data, { measures: ["income"], places: ["state"], groups: ["black"] });
+    expect(checkedLine(o.text)).toContain(
+      `the site shows ${o.envelope.values[0]!.display} and the Census Bureau's data gives $12,345;`);
+  });
+
+  test("a match carries no Census figure", () => {
+    expect(own(checked, ["black"]).envelope.values[0]!.check).toEqual({ outcome: "match", checkedAt: CHECKED_AT });
+  });
+
+  test("past fifteen differences the rest are counted, not listed", () => {
     const data = withChecks(full.map((f) => (f.census ? differs(f) : f)));
     const o = getMeasure.run(data, { measures: ["own"], places: ["all_counties"], groups: ["black"] });
     const line = checkedLine(o.text)!;
     const total = o.envelope.values.filter((v) => v.check).length;
-    expect(total).toBeGreaterThan(20);
-    expect(line.match(/the figure shown is the site's/g)).toHaveLength(20);
-    expect(line.endsWith(` ${total - 20} more differ in the same way or in their margin of error; `
+    expect(total).toBeGreaterThan(15);
+    expect(line.match(/the figure above is the site's/g)).toHaveLength(15);
+    expect(line.endsWith(` ${total - 15} more differ in the same way or in their margin of error; `
       + "structuredContent.values marks each one.")).toBe(true);
   });
 
@@ -156,7 +187,7 @@ describe("answers", () => {
       calculateGap.run(checked, { measure: "own" }),
       getTopicBrief.run(checked, { topic: "housing" }),
     ];
-    for (const o of answers) expect(checkedLine(o.text)).toMatch(/^Checked .* Black-resident figures here match\.$/);
+    for (const o of answers) expect(checkedLine(o.text)).toMatch(/^Checked .* Census survey figures for Black residents here match\.$/);
     expect(checkedLine(readResource(checked, "bwdp://places/state")![1]!.text)).toBeDefined();
   });
 });

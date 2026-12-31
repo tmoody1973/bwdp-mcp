@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import type { EnvelopeValue } from "../core/types.js";
 import { Bwdp, BuildFile } from "./schema.js";
 import { ChecksFile, type Finding } from "./checks-schema.js";
 import { ACS_CORE_ID } from "./schema.js";
@@ -19,7 +20,7 @@ export type PublishedMeasure = {
   id: string; t: string; area: string; unit: "%" | "" | "$" | "$M"; better: "high" | "low" | "";
   sourceIds: string[];
 };
-export type Check = { outcome: Finding["outcome"]; checkedAt: string };
+export type Check = NonNullable<EnvelopeValue["check"]>;
 export const checkKey = (placeId: string, measureId: string, group: "b" | "pb"): string =>
   `${placeId} ${measureId} ${group}`;
 export type Dataset = Readonly<{
@@ -97,8 +98,12 @@ function loadChecks(path: string, bwdp: Dataset["bwdp"]): Dataset["checks"] {
     return !!site && !!figure && core.has(measureId) && figure.q !== "low"
       && figure.v === site.v && figure.m === site.m && period === periods[group];
   };
-  return new Map(findings.filter(isCurrent).map((f) =>
-    [checkKey(f.placeId, f.measureId, f.group), Object.freeze({ outcome: f.outcome, checkedAt })] as const));
+  const toCheck = ({ outcome, census }: Finding): Check => deepFreeze({
+    outcome, checkedAt,
+    ...((outcome === "value-differs" || outcome === "margin-differs") && census
+      ? { census: { value: census.v, margin: census.m } } : {}),
+  });
+  return new Map(findings.filter(isCurrent).map((f) => [checkKey(f.placeId, f.measureId, f.group), toCheck(f)] as const));
 }
 
 export function loadDataset(dir = "data"): Dataset {
