@@ -6,15 +6,20 @@
  * the live-endpoint allowlist is added with src/live/registry.ts in stage S4.
  */
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import type { Bwdp } from "../src/data/schema.js";
 import type { LibraryEntry, SourceRecord, SourcesFile } from "../src/data/source-schema.js";
-import { CITE_ONLY_LISTS, CITE_ONLY_TABLES } from "./lib/cite-only.js";
+import {
+  CITE_ONLY_LISTS,
+  CITE_ONLY_SOURCE_IDS,
+  CITE_ONLY_TABLES,
+  RESTRICTED_SOURCE_IDS,
+  restrictedMatcher,
+} from "./lib/cite-only.js";
+import { isMain } from "./lib/is-main.js";
 
 const EXPECTED_TRACKED = 47;
 const EXPECTED_LIBRARY = 278;
 const EXPECTED_MODES = { live: 9, bulk: 21, manual: 17 } as const;
-const CITE_ONLY_IDS: readonly string[] = ["pew-religious-landscape", "williams-institute"];
 const CITATION_FIELDS: readonly string[] = ["t", "y", "s", "u"];
 
 const blank = (value: unknown): boolean => typeof value !== "string" || value.trim() === "";
@@ -46,7 +51,7 @@ function duplicateIdProblems({ tracked, library }: SourcesFile): string[] {
 
 function trackedProblems(source: SourceRecord): string[] {
   const who = `tracked source "${source.id}"`;
-  const citeOnly = CITE_ONLY_IDS.includes(source.id);
+  const citeOnly = CITE_ONLY_SOURCE_IDS.includes(source.id);
   const marked = source.license === "cite-only";
   const rules: ReadonlyArray<readonly [boolean, string]> = [
     [blank(source.name), "has no name"],
@@ -69,7 +74,7 @@ function libraryProblems(entry: LibraryEntry): string[] {
 }
 
 function pointerProblems(who: string, sourceId: string, tracked: ReadonlySet<string>): string[] {
-  if (CITE_ONLY_IDS.includes(sourceId))
+  if (RESTRICTED_SOURCE_IDS.includes(sourceId))
     return [`${who} uses cite-only source "${sourceId}"; we may link to it but not show its figures`];
   return tracked.has(sourceId) ? [] : [`${who} points at "${sourceId}", which is not a tracked source`];
 }
@@ -84,35 +89,66 @@ function figureProblems(s: SourcesFile, bwdp: Bwdp): string[] {
   ];
 }
 
-/** Cite-only tables may hold titles and links only; cite-only list blocks hold no rows. */
-function citeOnlyProblems(bwdp: Bwdp): string[] {
-  const tables = CITE_ONLY_TABLES.flatMap((key) =>
-    bwdp.tables[key].flatMap((row, i) =>
-      Object.keys(row)
+type Matcher = ReturnType<typeof restrictedMatcher>;
+
+/** Restricted tables and rows may hold titles and links only; every other row needs its figure. */
+function tableProblems(bwdp: Bwdp, cited: Matcher): string[] {
+  return Object.entries(bwdp.tables).flatMap(([key, rows]) =>
+    rows.flatMap((row, i) => {
+      const who = `table "${key}" row ${i + 1} ("${row.t}")`;
+      const restricted = (CITE_ONLY_TABLES as readonly string[]).includes(key) || cited(row.s, row.u);
+      if (!restricted) return row.v === undefined ? [`${who} has no figure`] : [];
+      return Object.keys(row)
         .filter((field) => !CITATION_FIELDS.includes(field))
-        .map(
-          (field) =>
-            `table "${key}" row ${i + 1} ("${row.t}") keeps a figure from a cite-only source (field "${field}")`,
-        ),
-    ),
+        .map((field) => `${who} keeps a figure from a cite-only source (field "${field}")`);
+    }),
   );
-  const lists = CITE_ONLY_LISTS.flatMap((key) =>
-    bwdp.lists.sections[key]
-      .filter((block) => block.rows.length > 0)
-      .map((block) => `list "${key}" block "${block.title}" keeps rows from a cite-only source; it must have none`),
-  );
-  return [...tables, ...lists];
+}
+
+function listProblems(bwdp: Bwdp, cited: Matcher): string[] {
+  return Object.entries(bwdp.lists.sections).flatMap(([key, blocks]) => {
+    const all = (CITE_ONLY_LISTS as readonly string[]).includes(key);
+    return blocks
+      .filter((b) => b.rows.length > 0 && (all || b.sources.some((s) => cited(s.t, s.u))))
+      .map((b) => `list "${key}" block "${b.title}" keeps rows from a cite-only source; it must have none`);
+  });
+}
+
+/** These records always carry a figure, so a restricted one must not exist at all. */
+function recordProblems(bwdp: Bwdp, cited: Matcher): string[] {
+  const records = [
+    ...bwdp.published.map((r, i) => ({ who: `published row ${i + 1}`, name: r.src, url: r.u })),
+    ...bwdp.diaspora.map((r, i) => ({ who: `diaspora row ${i + 1}`, name: r.s, url: r.u })),
+    ...bwdp.colleges.map((r, i) => ({ who: `college row ${i + 1}`, name: r.src, url: r.u })),
+  ];
+  return records.flatMap(({ who, name, url }) => {
+    const id = cited(name, url);
+    return id ? [`${who} cites "${id}"; we may link to it but not show its figures`] : [];
+  });
+}
+
+/** An audit of nothing must not pass. */
+function emptyProblems(bwdp: Bwdp): string[] {
+  return (["published", "measures", "places"] as const)
+    .filter((key) => !bwdp[key]?.length)
+    .map((key) => `bwdp.json has no ${key}; there is nothing to audit`);
 }
 
 /** Every problem found, in plain words. Empty when clean. */
 export function auditSources(s: SourcesFile, bwdp: Bwdp): string[] {
+  const empty = emptyProblems(bwdp);
+  // The figure checks walk these lists, so stop here when one is missing.
+  if (empty.length > 0) return empty;
+  const cited = restrictedMatcher(s.tracked.map((t) => ({ name: t.name, urls: [t.pageUrl, t.dataUrl] })));
   return [
     ...countProblems(s),
     ...duplicateIdProblems(s),
     ...s.tracked.flatMap(trackedProblems),
     ...s.library.flatMap(libraryProblems),
     ...figureProblems(s, bwdp),
-    ...citeOnlyProblems(bwdp),
+    ...tableProblems(bwdp, cited),
+    ...listProblems(bwdp, cited),
+    ...recordProblems(bwdp, cited),
   ];
 }
 
@@ -126,7 +162,7 @@ export function auditReport(s: SourcesFile, bwdp: Bwdp): { lines: string[]; code
 const readData = (name: string): unknown =>
   JSON.parse(readFileSync(new URL(`../data/${name}`, import.meta.url), "utf8"));
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   // Read unparsed on purpose: the audit names the broken record, a schema error would not.
   const report = auditReport(readData("sources.json") as SourcesFile, readData("bwdp.json") as Bwdp);
   const out = report.code === 0 ? process.stdout : process.stderr;

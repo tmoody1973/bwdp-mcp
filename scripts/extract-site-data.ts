@@ -11,8 +11,10 @@ import type { z } from "zod";
 import { Bwdp, BuildFile, UNOFFICIAL } from "../src/data/schema.js";
 import { SiteD, type SiteData } from "../src/data/site-schema.js";
 import { SourcesFile } from "../src/data/source-schema.js";
+import { auditSources } from "./audit-sources.js";
 import { reduceCiteOnly } from "./lib/cite-only.js";
 import { extractD } from "./lib/extract-d.js";
+import { isMain } from "./lib/is-main.js";
 import { normalizeBwdp } from "./lib/normalize.js";
 import { buildSources, makeResolver } from "./lib/sources.js";
 
@@ -40,6 +42,10 @@ function buildOutputs(site: SiteData, copiedAt: string) {
   const resolve = makeResolver(reduced);
   const data = check("bwdp.json", Bwdp, normalizeBwdp(reduced, (row) => resolve(row)));
   const sources = check("sources.json", SourcesFile, buildSources(reduced, copiedAt));
+  const problems = auditSources(sources, data);
+  if (problems.length > 0) {
+    throw new Error(`The source audit failed, so nothing was updated:\n  ${problems.join("\n  ")}`);
+  }
   const dataText = serialize(data);
   const build = check("build.json", BuildFile, {
     buildId: `${copiedAt.slice(0, 10).replaceAll("-", ".")}-1`,
@@ -115,7 +121,7 @@ async function main(args: string[]): Promise<void> {
   console.log(`wrote data/ build ${build.buildId} (site built ${build.siteBuilt})`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main(process.argv.slice(2)).catch((error: unknown) => {
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : "";
     console.error(error instanceof Error ? error.message : error, cause);

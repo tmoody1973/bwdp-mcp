@@ -161,14 +161,17 @@ const SiteTableRow = z.strictObject({
   u: z.string(),
 });
 
-/** Rows whose source may be cited but not republished: `v` is stripped before commit. */
+/**
+ * Rows whose source may be cited but not republished have `v` stripped before commit. Such a row
+ * can sit in any table; the audit rejects a missing `v` on every other row.
+ */
 const SiteCiteRow = SiteTableRow.partial({ v: true });
 
 export const SiteTables = z.strictObject({
-  deaths: z.array(SiteTableRow),
-  infant: z.array(SiteTableRow),
-  childcare: z.array(SiteTableRow),
-  homeless: z.array(SiteTableRow),
+  deaths: z.array(SiteCiteRow),
+  infant: z.array(SiteCiteRow),
+  childcare: z.array(SiteCiteRow),
+  homeless: z.array(SiteCiteRow),
   faith: z.array(SiteCiteRow),
   lgbtq: z.array(SiteCiteRow),
 });

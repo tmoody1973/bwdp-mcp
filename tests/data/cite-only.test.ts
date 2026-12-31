@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { reduceCiteOnly } from "../../scripts/lib/cite-only.js";
 
 const d = {
+  sources: [],
   tables: {
     faith: [{ t: "A", v: 44, y: "2023-2024", s: "Pew", u: "https://pew" }],
     lgbtq: [{ t: "B", v: 6.4, y: "2021-2023", s: "Williams", u: "https://w" }],
