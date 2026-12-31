@@ -1,3 +1,5 @@
+> **Unused reference from the original handoff.** This project is an unofficial experiment and is not hosted at the `fieldsinstitute.org` address this file uses as its example. See `README.md` and `docs/DESIGN_NOTES.md`.
+
 # Hetzner VPS setup runbook: `bwdp-mcp`
 
 This runbook takes a fresh Hetzner Cloud server to a running, HTTPS-secured MCP endpoint at `https://<domain>/mcp`. It takes about 30 minutes. Steps 1–7 are done once by a human. After that, every deploy is a push to `main`.
