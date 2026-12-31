@@ -214,3 +214,50 @@
   expect:
     isError: true
     headlineIncludes: "No place matches \"Atlantis\"."
+- id: gq-20
+  q: Which sources cover home loans?
+  tool: search_sources
+  args: { query: "home loan", trackedOnly: true }
+  expect:
+    headlineIncludes: "2 source(s) match."
+    textIncludes: ["(id: hmda)", "(id: hmda-loans)", "Dates are the site's."]
+- id: gq-21
+  q: Where do the third-grade reading figures come from?
+  tool: get_source
+  args: { sourceId: "dpi-wisedash" }
+  expect:
+    headlineIncludes: "Wisconsin Department of Public Instruction, WISEdash"
+    textIncludes: ["Feeds ", "Copied on: 2026-12-31"]
+- id: gq-22
+  q: How fresh is the data?
+  tool: get_data_status
+  args: {}
+  expect:
+    headlineIncludes: "47 tracked sources. This server has not fetched any of them itself yet."
+    textIncludes: ["Fetched by this server", "not copied"]
+- id: gq-23
+  q: Is there a suicide prevention resource for Black residents?
+  tool: search_library
+  args: { query: "suicide" }
+  expect:
+    textIncludes: ["Prevent Suicide Wisconsin: Black/African American page", "https://www.preventsuicidewi.org/black-african-american"]
+- id: gq-source-cite-only
+  q: Can you give me the Pew religion figures?
+  tool: get_source
+  args: { sourceId: "pew-religious-landscape" }
+  expect:
+    textIncludes: ["may be cited but not copied", "Copied on: not copied"]
+- id: gq-sources-none
+  q: Which sources cover yacht repair?
+  tool: search_sources
+  args: { query: "yacht repair" }
+  expect:
+    headlineIncludes: "0 source(s) match."
+    textIncludes: ["\"yacht repair\""]
+- id: gq-library-none
+  q: Does the library have anything on yacht repair?
+  tool: search_library
+  args: { query: "yacht repair" }
+  expect:
+    headlineIncludes: "0 source(s) match."
+    textIncludes: ["\"yacht repair\""]
