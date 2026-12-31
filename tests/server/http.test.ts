@@ -322,6 +322,9 @@ const callWithHost = (url: string, host: string, headers: string[] = []) =>
 test.each<[host: string, opts: { publicServerUrl?: string }]>([
   ["evil.example", PUBLIC], ["evil.example:3001", PUBLIC], ["bwdp.moodyco.dev.evil.example", PUBLIC],
   ["x.bwdp.moodyco.dev", PUBLIC], ["", PUBLIC], ["not a host", PUBLIC],
+  // A Host is a name and an optional port. Anything shaped like an address with a path or a login is refused.
+  ["localhost/x", PUBLIC], ["localhost#.evil.example", PUBLIC], ["localhost\\.evil.example", PUBLIC],
+  ["evil.example@localhost", PUBLIC], ["localhost?x", PUBLIC],
   ["bwdp.moodyco.dev", {}], ["evil.example", {}],
 ])("Host %j with %j gets 403 and no tool runs", async (host, opts) => {
   quiet();

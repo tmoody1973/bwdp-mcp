@@ -92,6 +92,12 @@ test("a wrong-typed argument is refused with the unofficial notice last", async 
   expect(text).not.toContain("988");
 });
 
+test("a refusal never repeats terminal control codes from an argument name", async () => {
+  const text = await refused("get_measure", { measures: ["own"], places: ["state"], "\u001b[31mred\u0007": 1 });
+  expect(text).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/);
+  expect(text).toContain("red");
+});
+
 test("a wrong-typed find_help argument also gets the 988 line, as its answers print it", async () => {
   const answer = textOf(await client.callTool({ name: "find_help", arguments: {} }));
   const line = answer.split("\n").find((l) => l.includes("988"));

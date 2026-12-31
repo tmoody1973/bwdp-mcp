@@ -6,6 +6,7 @@ import cors from "cors";
 import type { Server } from "node:http";
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from "express";
 import { z } from "zod";
+import { logSafe, MAX_CLIENT_TEXT } from "./log-safe.js";
 import type { Dataset } from "../data/load.js";
 import { createServer } from "./createServer.js";
 import { TOOLS } from "./tools/index.js";
@@ -15,16 +16,13 @@ const BODY_LIMIT_BYTES = 1024 * 1024;
 const WINDOW_MS = 60_000;
 const LIMIT_PER_MINUTE = 60;
 const MAX_TRACKED_KEYS = 10_000;
-const MAX_CLIENT_TEXT = 64;
 const MAX_ERROR_TEXT = 200;
 const HEADERS_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const LOGGED_METHODS: ReadonlySet<string> = new Set(["GET", "POST", "DELETE", "OPTIONS", "HEAD"]);
 const ALLOWED_METHODS = "POST, OPTIONS"; // OPTIONS is answered by cors, before the route
 
-/** Text bound for a log line: no new lines or terminal codes, and short (client values: the default). */
-export const logSafe = (value: string, max = MAX_CLIENT_TEXT): string =>
-  value.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, "?").slice(0, max);
+export { logSafe };
 
 /** Node answers 408 when headers or the whole request are late. It only checks every 30 s, so cuts come later. */
 export function hardenServer(server: Server): void {
@@ -149,10 +147,14 @@ const allowedHostnames = (publicServerUrl: string | null): string[] =>
  * Stops DNS rebinding: a hostile page whose own domain name is pointed at our address still sends that name as Host.
  * The SDK's middleware repeats the caller's Host in its answer and logs nothing, so only its check is used.
  */
+/** A Host is a name and an optional port. The SDK reads it as an address, so `localhost/x` would pass as localhost. */
+const NOT_A_HOST = /[/\\?#@]/;
+
 function checkHost(hostnames: string[]): RequestHandler {
   return (req, res, next) => {
-    if (validateHostHeader(req.headers.host, hostnames).ok) return next();
-    console.error(`Host refused: ${logSafe(req.headers.host ?? "")}`);
+    const host = req.headers.host ?? "";
+    if (!NOT_A_HOST.test(host) && validateHostHeader(host, hostnames).ok) return next();
+    console.error(`Host refused: ${logSafe(host)}`);
     res.status(403).json(jsonRpcError(-32000, "Host not allowed"));
   };
 }

@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { McpServer, type StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { logSafe } from "./log-safe.js";
 import type { Dataset } from "../data/load.js";
 import { CATALOG_HELP, errorOutput, SOURCE_DATA_NOTE, toToolResult, UNOFFICIAL } from "./envelope.js";
 import { registerPrompts } from "./prompts.js";
@@ -28,8 +29,8 @@ const MAX_REFUSAL = 300;
 /** One bounded line: an unknown argument's name is the caller's own text. */
 function refusal(tool: ToolDef, error: z.ZodError): string {
   const issues = error.issues.map(({ path, message }) => (path.length > 0 ? `${path.join(".")}: ${message}` : message));
-  return `Input validation error: Invalid arguments for tool ${tool.name}: ${issues.join(", ")}`
-    .replace(/\s+/g, " ").slice(0, MAX_REFUSAL);
+  const line = `Input validation error: Invalid arguments for tool ${tool.name}: ${issues.join(", ")}`;
+  return logSafe(line.replace(/\s+/g, " "), MAX_REFUSAL);
 }
 
 /**
