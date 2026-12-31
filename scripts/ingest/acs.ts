@@ -9,7 +9,7 @@ const ID = "acs-summary-5yr";
 const BASE = "https://api.census.gov/data";
 const SCOPES = ["&for=state:55", "&for=county:*&in=state:55"];
 
-type Options = { fetcher?: typeof fetch; dataset?: () => Dataset };
+type Options = { fetcher?: typeof fetch; dataset?: () => Dataset; retryPauseMs?: number };
 /** One answer row, by column name. */
 type Cells = ReadonlyMap<string, string | null>;
 
@@ -20,13 +20,29 @@ function query(table: string, scope: string, key: string): string {
   return `?get=NAME,${columns.join()}${scope}&key=${encodeURIComponent(key)}`;
 }
 
-async function fetchAll(ctx: FetchCtx, fetcher?: typeof fetch): Promise<RawArtifact[]> {
+const TRIES = 3;
+/** Failures worth asking again: no answer, no connection, or the Census saying it is busy. A refusal (4xx) is not. */
+const TRY_LATER = /did not answer within|could not reach|answered 5\d\d/;
+
+// ponytail: three tries with a growing pause; one blip in 32 requests otherwise sinks the monthly run.
+async function ask(url: string, pauseMs: number, fetcher?: typeof fetch): Promise<string> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await allowedFetch(ID, url, { fetcher });
+    } catch (error) {
+      if (attempt === TRIES || !(error instanceof Error && TRY_LATER.test(error.message))) throw error;
+      await new Promise((resolve) => setTimeout(resolve, pauseMs * attempt));
+    }
+  }
+}
+
+async function fetchAll(ctx: FetchCtx, pauseMs: number, fetcher?: typeof fetch): Promise<RawArtifact[]> {
   const artifacts: RawArtifact[] = [];
   for (const { year } of YEARS) {
     for (const table of TABLE_ROWS.keys()) {
       for (const scope of SCOPES) {
         const url = address(year);
-        const body = await allowedFetch(ID, url + query(table, scope, ctx.apiKey!), { fetcher });
+        const body = await ask(url + query(table, scope, ctx.apiKey!), pauseMs, fetcher);
         artifacts.push({ url, body, fetchedAt: ctx.now.toISOString() });
       }
     }
@@ -119,7 +135,7 @@ function problemsIn(ds: Dataset, record: NormalizedRecord): string[] {
   return problems.map((problem) => `${placeId} ${measureId} ${record.year}: ${problem}`);
 }
 
-export function createAcsConnector({ fetcher, dataset }: Options = {}): SourceConnector {
+export function createAcsConnector({ fetcher, dataset, retryPauseMs = 5_000 }: Options = {}): SourceConnector {
   let loaded: Dataset | undefined;
   const data = dataset ?? (() => (loaded ??= loadDataset()));
   return {
@@ -130,7 +146,7 @@ export function createAcsConnector({ fetcher, dataset }: Options = {}): SourceCo
     async fetch(ctx) {
       if (!ctx.apiKey) throw new Error("The Census key is missing: set CENSUS_API_KEY.");
       assertPeriods(data().bwdp.meta);
-      return fetchAll(ctx, fetcher);
+      return fetchAll(ctx, retryPauseMs, fetcher);
     },
     async parse(artifact) {
       return parseArtifact(artifact);

@@ -52,6 +52,34 @@ describe("fetch", () => {
     expect(error).not.toMatch(/key=|FAKEKEY123/);
   });
 
+  test("a 503 or a timeout is asked again, and the run still finishes", async () => {
+    let calls = 0;
+    const real = fixtureFetcher();
+    const flaky = (async (input: string | URL) => {
+      calls += 1;
+      if (calls === 1) return new Response("busy", { status: 503 });
+      if (calls === 3) throw new DOMException("timed out", "TimeoutError");
+      return real(input);
+    }) as typeof fetch;
+    const artifacts = await createAcsConnector({ fetcher: flaky, dataset: () => ds, retryPauseMs: 0 })
+      .fetch({ apiKey: "not-a-key", now: new Date() });
+    expect(artifacts).toHaveLength(32);
+    expect(calls).toBe(34);
+  });
+
+  test("gives up after three tries, and a refusal is not asked again", async () => {
+    let calls = 0;
+    const down = (async () => { calls += 1; return new Response("busy", { status: 503 }); }) as typeof fetch;
+    const failing = createAcsConnector({ fetcher: down, dataset: () => ds, retryPauseMs: 0 });
+    await expect(failing.fetch({ apiKey: "not-a-key", now: new Date() })).rejects.toThrow("answered 503");
+    expect(calls).toBe(3);
+    calls = 0;
+    const refuses = (async () => { calls += 1; return new Response("no", { status: 400 }); }) as typeof fetch;
+    const refused = createAcsConnector({ fetcher: refuses, dataset: () => ds, retryPauseMs: 0 });
+    await expect(refused.fetch({ apiKey: "not-a-key", now: new Date() })).rejects.toThrow("answered 400");
+    expect(calls).toBe(1);
+  });
+
   test("stops when the data set is on other periods", async () => {
     const moved = { ...ds, bwdp: { ...ds.bwdp, meta: { ...ds.bwdp.meta, period: "2021-2025" } } };
     await expect(createAcsConnector({ fetcher: fixtureFetcher(), dataset: () => moved }).fetch({ apiKey: KEY, now }))
