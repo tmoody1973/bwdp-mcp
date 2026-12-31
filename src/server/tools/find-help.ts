@@ -1,5 +1,6 @@
 /** find_help: the programs the site links to. */
 import { z } from "zod";
+import { nearestNeeds } from "../../core/program-words.js";
 import { findPrograms, searchWords } from "../../core/programs.js";
 import { echo, SOURCE_DATA_NOTE } from "../envelope.js";
 import { distinctNeeds, listingAnswer } from "../listing.js";
@@ -25,6 +26,25 @@ function searchedLine(need: string): string {
   return `Searched each program's need, topic, name, description and "who can use it" line for: ${echo(words).slice(1, -1)}.`;
 }
 
+type Programs = ReturnType<typeof findPrograms>;
+
+/** What the word list adds to the literal matches, from the listings this request may see. */
+function nearestListings(need: string, open: Programs, literal: Programs): Programs {
+  const wanted = new Set(nearestNeeds(need));
+  const key = (p: Programs[number]): string => `${p.need}|${p.name}`; // names repeat across needs
+  const already = new Set(literal.map(key));
+  return open.filter((p) => wanted.has(p.need) && !already.has(key(p)));
+}
+
+/** Says the person's word found nothing before showing what is nearest. */
+function nearestHeadline(need: string, nearest: Programs): string {
+  const words = searchWords(need);
+  const said = echo(words.join(" ") || need);
+  const needs = distinctNeeds(nearest).length;
+  return `No listing uses the word${words.length > 1 ? "s" : ""} ${said}. `
+    + `${nearest.length} listed under the nearest need${needs > 1 ? "s" : ""}.`;
+}
+
 const given = (text: string | undefined): string | undefined => text?.trim() || undefined;
 
 export const findHelp: ToolDef<typeof inputSchema> = {
@@ -38,15 +58,18 @@ export const findHelp: ToolDef<typeof inputSchema> = {
   run(ds, input) {
     const need = given(input.need);
     const area = given(input.area)?.toLowerCase();
-    const open = findPrograms(ds, {}).filter((p) => !HIDDEN_AREAS.has(p.area));
-    const programs = findPrograms(ds, { ...(need ? { need } : {}), ...(area ? { area } : {}) })
-      .filter((p) => p.area === area || !HIDDEN_AREAS.has(p.area));
+    const open = (p: Programs[number]): boolean => !HIDDEN_AREAS.has(p.area);
+    const visible = (p: Programs[number]): boolean => p.area === area || open(p);
+    const inArea = findPrograms(ds, area ? { area } : {}).filter(visible);
+    const programs = findPrograms(ds, { ...(need ? { need } : {}), ...(area ? { area } : {}) }).filter(visible);
+    const nearest = need === undefined ? [] : nearestListings(need, inArea, programs);
     const searched = need ?? area;
     return listingAnswer(ds, {
-      query: input, place: input.place, programs,
+      query: input, place: input.place, programs, nearest,
+      ...(need !== undefined && nearest.length > 0 ? { nearestOnly: nearestHeadline(need, nearest) } : {}),
       subject: need === undefined ? undefined : echo(need),
       searched: searched === undefined ? "this request" : echo(searched),
-      needsListed: distinctNeeds(open),
+      needsListed: distinctNeeds(findPrograms(ds, {}).filter(open)),
       always: CRISIS,
       matched: need === undefined ? undefined : searchedLine(need),
       onMiss: BUSINESS,

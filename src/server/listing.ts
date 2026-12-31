@@ -7,6 +7,8 @@ import { baseEnvelope, CARE_CAVEAT, dataLine, echo, errorOutput, mdTable } from 
 
 const SCOPE = "The site does not sort programs by county. Some serve only certain areas; read each description.";
 const STARRED = "* means use with caution.";
+const NEAREST = "Nearest listed need, from this project's own word list (not the site's)";
+const CHOSEN = 'Listings under "Nearest listed need" were chosen by this project\'s word list, not by the site.';
 
 type Programs = NonNullable<Envelope["programs"]>;
 type Table = NonNullable<Envelope["tables"]>[number];
@@ -18,6 +20,10 @@ type Listing = {
   always?: string;
   /** How the programs were matched. */
   matched?: string | undefined;
+  /** Listings the word list added: never counted as matches, and printed under their own line. */
+  nearest?: Programs;
+  /** The headline when only the word list found something. */
+  nearestOnly?: string;
   /** A line beside the needs list when nothing matched. */
   onMiss?: string;
   tables?: Table[]; grouped?: boolean; now?: Date;
@@ -44,18 +50,32 @@ function programBlocks({ programs, grouped }: Listing, now: Date): string[] {
     [`### ${need}`, ...programs.filter((p) => p.need === need).map(block)]);
 }
 
+function nearestBlocks(nearest: Programs, now: Date): string[] {
+  if (nearest.length === 0) return [];
+  return [`${NEAREST}: ${distinctNeeds(nearest).join(", ")}.`, ...nearest.map((p) => programText(p, now))];
+}
+
 function foundBlocks(listing: Listing, copied: string, now: Date): string[] {
-  if (listing.programs.length === 0) {
-    return [[
-      `Needs listed: ${listing.needsListed.join(", ")}.`,
-      listing.onMiss,
-      "Call list_catalog to see what else the data holds.",
-    ].filter(Boolean).join("\n")];
-  }
+  const { programs, nearest = [] } = listing;
+  const from = `These listings are from the Black Wisconsin Data Project site's programs list, copied from the site on ${copied}.`;
+  const needs = [
+    `Needs listed: ${listing.needsListed.join(", ")}.`,
+    listing.onMiss,
+    "Call list_catalog to see what else the data holds.",
+  ].filter(Boolean).join("\n");
   return [
-    `These listings are from the Black Wisconsin Data Project site's programs list, copied from the site on ${copied}.`,
+    ...(programs.length + nearest.length > 0 ? [from] : []),
     ...programBlocks(listing, now),
+    ...nearestBlocks(nearest, now),
+    ...(programs.length === 0 ? [needs] : []),
   ];
+}
+
+function headlineFor({ programs, nearest = [], nearestOnly, subject, searched }: Listing): string {
+  if (programs.length === 0) {
+    return nearest.length > 0 && nearestOnly ? nearestOnly : `No listed program matches ${searched}.`;
+  }
+  return `${programs.length} program(s)${subject === undefined ? "" : ` for ${subject}`}.`;
 }
 
 /** An error keeps the line that goes on every answer. */
@@ -71,18 +91,18 @@ function unknownPlace(ds: Dataset, { query, always }: Listing, input: string, ca
 }
 
 export function listingAnswer(ds: Dataset, listing: Listing): ToolOutput {
-  const { query, programs, subject, always, now = new Date() } = listing;
+  const { query, programs, nearest = [], always, now = new Date() } = listing;
+  const listed = [...programs, ...nearest];
   const found = listing.place === undefined ? undefined : resolvePlace(ds, listing.place);
   if (found && !found.ok) return unknownPlace(ds, listing, listing.place!, found.candidates);
   const place = found?.value;
   const copied = ds.build.copiedAt.slice(0, 10);
-  const headline = programs.length === 0
-    ? `No listed program matches ${listing.searched}.`
-    : `${programs.length} program(s)${subject === undefined ? "" : ` for ${subject}`}.`;
+  const headline = headlineFor(listing);
   const tables = statewide(listing.tables ?? [], place);
   const starred = tables.some((t) => t.rows.flat().some((cell) => typeof cell === "string" && cell.endsWith(" *")));
   const caveats = [
-    ...(programs.length > 0 ? [SCOPE] : []),
+    ...(nearest.length > 0 ? [CHOSEN] : []),
+    ...(listed.length > 0 ? [SCOPE] : []),
     ...(place ? [`This list is not filtered to ${place.name}.`] : []),
     ...(starred ? [STARRED, CARE_CAVEAT] : []),
   ];
@@ -92,11 +112,11 @@ export function listingAnswer(ds: Dataset, listing: Listing): ToolOutput {
   ];
   const envelope = baseEnvelope(ds, "find-help", query);
   // Prefixed so a program is never read as a source id.
-  const stale = [...new Set(programs.filter((p) => isStale(p.checked, now)).map((p) => `program:${p.name}`))];
+  const stale = [...new Set(listed.filter((p) => isStale(p.checked, now)).map((p) => `program:${p.name}`))];
   return {
     text: blocks.filter(Boolean).join("\n\n"),
     envelope: {
-      ...envelope, headline, programs, caveats: always ? [always, ...caveats] : caveats,
+      ...envelope, headline, programs: listed, caveats: always ? [always, ...caveats] : caveats,
       dataStatus: { ...envelope.dataStatus, stale },
       ...(tables.length > 0 ? { tables } : {}),
     },

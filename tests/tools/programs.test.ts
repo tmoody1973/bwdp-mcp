@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { CONFIRM, findPrograms, isStale, programText } from "../../src/core/programs.js";
 import type { Dataset } from "../../src/data/load.js";
 import { findBusinessSupport } from "../../src/server/tools/find-business-support.js";
+import { PROGRAM_WORDS } from "../../src/core/program-words.js";
 import { listingAnswer } from "../../src/server/listing.js";
 import { findHelp } from "../../src/server/tools/find-help.js";
 import { ds } from "../helpers/ds.js";
@@ -50,7 +51,8 @@ test("industry and conditions tables follow the site", () => {
 test("find_help by need", () => {
   const o = findHelp.run(ds, { need: "health insurance" });
   expect(o.envelope.programs!.length).toBeGreaterThan(0);
-  expect(o.envelope.programs!.every((p) => /health insurance/i.test(p.need))).toBe(true);
+  // The literal match first; the word list adds the BadgerCare listing after it.
+  expect(o.envelope.programs!.map((p) => p.need)).toEqual(["Health insurance", "BadgerCare Plus"]);
   expect(o.envelope.headline).toBe('1 program(s) for "health insurance".');
 });
 
@@ -257,5 +259,72 @@ describe("a listing the site calls old", () => {
     expect(listingAnswer(ds, { ...listing, now: after(184) }).envelope.dataStatus.stale).toEqual([`program:${program.name}`]);
     const twice = { ...listing, programs: [program, program], now: after(184) };
     expect(listingAnswer(ds, twice).envelope.dataStatus.stale).toEqual([`program:${program.name}`]);
+  });
+});
+
+const NEAREST = "Nearest listed need, from this project's own word list (not the site's): ";
+const CHOSEN = 'Listings under "Nearest listed need" were chosen by this project\'s word list, not by the site.';
+
+describe("the plain-word list", () => {
+  const listings = findPrograms(ds, {});
+
+  test("names only needs the data has, never a data or business one", () => {
+    for (const need of Object.values(PROGRAM_WORDS).flat()) {
+      const areas = listings.filter((p) => p.need === need).map((p) => p.area);
+      expect(areas.length, need).toBeGreaterThan(0);
+      expect(areas.filter((a) => a === "biz" || a === "data"), need).toEqual([]);
+    }
+  });
+
+  test("holds no homeless or crisis word", () => {
+    expect(Object.keys(PROGRAM_WORDS).join(" ")).not.toMatch(/homeless|shelter|suicide|overdose|violence|crisis/);
+  });
+
+  test.each([
+    ["rent", ["Buying or keeping a home"]],
+    ["eviction", ["Buying or keeping a home"]],
+    ["daycare", ["Food and child care", "Paying for childcare"]],
+    ["day care", ["Food and child care", "Paying for childcare"]],
+    ["food stamps", ["Food and child care"]],
+    ["medicaid", ["Health insurance", "BadgerCare Plus"]],
+  ])("%s reaches the nearest need, under its own line", (need, needs) => {
+    const o = findHelp.run(ds, { need });
+    expect(o.envelope.programs!.map((p) => p.need)).toEqual(needs);
+    expect(o.envelope.headline).toMatch(/^No listing uses the words? ".*"\. \d listed under the nearest needs?\.$/);
+    expect(o.text).toContain(`${NEAREST}${needs.join(", ")}.`);
+    expect(o.text.indexOf(NEAREST)).toBeLessThan(o.text.indexOf("**"));
+    expect(o.text).toContain("Needs listed: ");
+    expect(o.text).toContain(BUSINESS);
+    expect(o.envelope.caveats).toEqual(expect.arrayContaining([CHOSEN, SCOPE, CRISIS]));
+  });
+
+  test("help with rent behaves like rent", () => {
+    const [phrase, word] = ["help with rent", "rent"].map((need) => findHelp.run(ds, { need }));
+    expect(phrase!.envelope.headline).toBe(word!.envelope.headline);
+    expect(phrase!.envelope.headline).toBe('No listing uses the word "rent". 1 listed under the nearest need.');
+    expect(phrase!.envelope.programs).toEqual(word!.envelope.programs);
+  });
+
+  test("literal matches print first and are not repeated or counted twice", () => {
+    const o = findHelp.run(ds, { need: "health insurance" });
+    expect(o.envelope.headline).toBe('1 program(s) for "health insurance".');
+    expect(o.envelope.programs!.map((p) => p.name)).toEqual(["Covering Wisconsin", "ACCESS Wisconsin"]);
+    expect(o.text.split("**Covering Wisconsin**")).toHaveLength(2);
+    expect(o.text.indexOf("**Covering Wisconsin**")).toBeLessThan(o.text.indexOf(NEAREST));
+    expect(o.text.indexOf(NEAREST)).toBeLessThan(o.text.indexOf("**ACCESS Wisconsin**"));
+    expect(o.text).not.toContain("Needs listed: ");
+  });
+
+  test.each(["homeless", "suicide", "housing", "car insurance"])("adds nothing for %s", (need) => {
+    const o = findHelp.run(ds, { need });
+    expect(o.text).not.toContain(NEAREST);
+    expect(o.envelope.caveats).not.toContain(CHOSEN);
+    expect(o.envelope.programs).toEqual(findPrograms(ds, { need }));
+    expect(o.text).toContain(CRISIS);
+  });
+
+  test("an area still narrows the added listings", () => {
+    expect(findHelp.run(ds, { need: "rent", area: "jobs" }).envelope.programs).toEqual([]);
+    expect(findHelp.run(ds, { need: "rent", area: "biz" }).envelope.programs).toEqual([]);
   });
 });

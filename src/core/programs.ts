@@ -32,7 +32,7 @@ function checkedLine(checked: string, now: Date): string {
   return `Last checked by the site on ${day}${isStale(checked, now) ? ". This may be out of date." : ""}`;
 }
 
-const tokens = (text: string): string[] => text.toLowerCase().replace(/['\u2019]/g, "").match(/[\p{L}\p{N}]+/gu) ?? [];
+export const tokens = (text: string): string[] => text.toLowerCase().replace(/['\u2019]/g, "").match(/[\p{L}\p{N}]+/gu) ?? [];
 
 /** Filler only, never topic words: these are dropped from a request before matching. */
 export const FILLER_WORDS: ReadonlySet<string> = new Set([
