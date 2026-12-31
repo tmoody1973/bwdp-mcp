@@ -31,8 +31,16 @@ function trackedSource(ds: Dataset, id: string) {
   return { name, lastIngested, ingestKind };
 }
 
+/** A Census table is named for the last year of its period, so read it from the period itself. */
+function priorEndYear(ds: Dataset): string {
+  const { prior } = ds.bwdp.meta;
+  const year = /\d{4}$/.exec(prior)?.[0];
+  if (!year) throw new Error(`meta.prior "${prior}" does not end in a year`);
+  return year;
+}
+
 function censusUrl(ds: Dataset, place: Place, table: string, group: Group): string {
-  const year = ds.bwdp.meta.year - (group === "prior" ? 5 : 0);
+  const year = group === "prior" ? priorEndYear(ds) : ds.bwdp.meta.year;
   const county = place.id === "state" ? "040XX00US55" : `050XX00US55${place.id}`;
   const geo = group === "us" ? "010XX00US" : county;
   return `https://data.census.gov/table/ACSDT5Y${year}.${table}?g=${geo}`;

@@ -83,3 +83,17 @@ test("a figure whose source has no tracked record is a data error", () => {
   expect(() => valuesFor(withRecord("dpi-wisedash", undefined), mke, ref(grade3))).toThrow("dpi-wisedash");
   expect(() => valuesFor(withRecord("hmda", { lastIngested: null }), state, ref("denial"))).toThrow("hmda");
 });
+
+test("the prior table year is the end of the data's prior period", () => {
+  const changed = { ...ds, bwdp: { ...ds.bwdp, meta: { ...ds.bwdp.meta, prior: "2012-2016" } } };
+  const { source } = valuesFor(changed, state, ref("own"), ["prior"])[0]!;
+  expect(source.period).toBe("2012-2016");
+  expect(source.url).toContain("ACSDT5Y2016.B25003B");
+});
+test.each([
+  ["p:babies-born-at-a-low-weight", "wi-dhs-birth-tables"],
+  ["p:infant-deaths-per-1-000-live-births", "wi-dhs-wish"],
+])("%s: state and county cite different sources", (measure, stateSource) => {
+  expect(valuesFor(ds, state, ref(measure), ["black"])[0]!.source.id).toBe(stateSource);
+  expect(valuesFor(ds, mke, ref(measure), ["black"])[0]!.source.id).toBe("county-health-rankings");
+});
