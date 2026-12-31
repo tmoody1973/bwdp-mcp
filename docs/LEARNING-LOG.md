@@ -58,4 +58,27 @@ checked.
 **Now believe.** Tests in this project show we copied faithfully. They cannot show the
 site is right. That takes a separate look at the publisher.
 
+## 2026-12-31: A fix that passes its own test can still be open
+
+**Expected.** Once a security hole had a fix and a passing test, it was closed. The
+hole: one request could carry 100 questions and count once against the limit of 60
+requests a minute.
+
+**Happened.** The first fix refused those bundled requests and its test passed. A
+second, independent attack added one stray byte to the request's content label. Our
+code skipped reading the request, our guard saw nothing to check, and the library
+underneath read the request itself and ran all 100 questions. The measured damage was
+the same as before the fix: 385 MB sent back in one burst. The cause was two pieces of
+code reading the same request and disagreeing about what was valid. The second fix
+left one reader, ours, and refused everything it had not read. A third attack with
+about 40 more variations found nothing.
+
+The same day, a confident outside explanation of one "use with caution" flag turned
+out to describe the wrong data source. Checking it showed our own table printed "ok"
+beside figures the site had never judged.
+
+**Now believe.** A test written by the person who made the fix proves the fix handles
+the cases that person thought of. Someone else has to attack it. And "ok" is a claim:
+where the source is silent, the honest value is "the source does not say".
+
 ## In my words
