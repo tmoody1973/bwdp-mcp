@@ -12,26 +12,42 @@ const MAX_TEXT = 2000;
 // ponytail: bounds the repeat-until-stable pass on hostile input; raise if MAX_TEXT ever grows.
 const MAX_INPUT = MAX_TEXT * 10;
 
-// An unclosed block or tag runs to the end of the text, so it is dropped with the rest.
-const BLOCKS = /<(script|style)\b[\s\S]*?(<\/\1\s*>|$)/gi;
-const TAGS = /<[a-z/!?][^>]*(>|$)/gi;
-const CONTROLS = /[\u0000-\u0009\u000b-\u001f]/g;
+// A tag's inside: quoted attribute values may hold ">" or "<"; the alternatives do not overlap.
+const ATTRS = String.raw`(?:=\s*(?:"[^"]*"|'[^']*')|=(?!\s*["'])|[^<>=])*`;
+// Comments, CDATA, and script or style with their contents (to the end of the text if never closed).
+const BLOCKS = new RegExp(
+  String.raw`<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<(script|style)\b${ATTRS}>[\s\S]*?(<\/\1\s*>|$)`, "gi");
+const TAGS = new RegExp(String.raw`<[a-z/!?]${ATTRS}>`, "gi");
+// What still looks like a tag opening but never closes: only the "<" goes, the text stays.
+const STRAY_OPENERS = /<+(?=[a-z/!?])/gi;
+// C0 (but newline), DEL, C1, zero-width and bidi characters.
+const INVISIBLE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
+const LINE_SEPARATORS = /[\u2028\u2029]/g;
 const LEADING_PREFIXES = /^(\[source-data\]\s*)+/i;
+const HALF_PAIR = /[\ud800-\udbff]$/;
 
+/** One removal step. Returns after the first kind that changes anything, so earlier kinds rerun first. */
 function stripOnce(s: string): string {
-  // Controls go first, so a tag with one inside it is still recognised as a tag.
-  const printable = s.replace(CONTROLS, "");
-  // Whole blocks go before single tags, or a block rebuilt by a removal would leave its contents behind.
-  const unblocked = printable.replace(BLOCKS, "");
-  if (unblocked !== printable) return unblocked;
-  return printable.replace(TAGS, "").replace(/ {2,}/g, " ").trim().replace(LEADING_PREFIXES, "");
+  // Invisible characters go first, so a tag with one inside it is still recognised as a tag.
+  const visible = s.replace(INVISIBLE, "");
+  for (const pattern of [BLOCKS, TAGS, STRAY_OPENERS]) {
+    const next = visible.replace(pattern, "");
+    if (next !== visible) return next;
+  }
+  return visible;
 }
+
+const tidyLines = (s: string): string[] => s.split("\n")
+  .map((line) => line.replace(/ {2,}/g, " ").trim().replace(LEADING_PREFIXES, ""))
+  .filter((line) => line !== "");
 
 /** Source text is untrusted. Stripping repeats because one removal can join the pieces of another tag. */
 export function cleanSourceText(s: string): string {
-  let text = s.slice(0, MAX_INPUT);
+  let text = s.slice(0, MAX_INPUT).replace(LINE_SEPARATORS, "\n");
   for (let next = stripOnce(text); next !== text; next = stripOnce(text)) text = next;
-  return PREFIX + text.slice(0, MAX_TEXT);
+  const capped = tidyLines(text).join("\n").slice(0, MAX_TEXT).replace(HALF_PAIR, "").trimEnd();
+  // Every line is marked, so no line of source text can pass for one of ours.
+  return capped.split("\n").map((line) => PREFIX + line).join("\n");
 }
 
 const day = (timestamp: string): string => timestamp.slice(0, 10);
@@ -60,8 +76,15 @@ export function dataLine(ds: Dataset): string {
   return `Data: site build ${ds.build.siteBuilt}, copied from the site on ${day(ds.build.copiedAt)}. ${UNOFFICIAL}`;
 }
 
-const cellText = (cell: Cell): string =>
-  (typeof cell === "string" ? cell : `[${cell.t}](${cell.u})`).replaceAll("|", "\\|").replaceAll("\n", " ");
+const escapeCell = (s: string): string =>
+  s.replace(/[\r\n]+/g, " ").replaceAll("\\", "\\\\").replaceAll("|", "\\|");
+
+function cellText(cell: Cell): string {
+  if (typeof cell === "string") return escapeCell(cell);
+  if (!/^https?:\/\//i.test(cell.u)) return escapeCell(cell.t);
+  const url = escapeCell(cell.u).replace(/[() ]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+  return `[${escapeCell(cell.t).replaceAll("]", "\\]")}](${url})`;
+}
 
 export function mdTable(heads: string[], rows: Cell[][]): string {
   const line = (cells: Cell[]) => `| ${cells.map(cellText).join(" | ")} |`;
