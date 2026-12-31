@@ -184,7 +184,8 @@ test("Census figures for other groups carry the table caveat", async () => {
 test("echoed input is bounded", async () => {
   for (const input of [{ measures: ["x".repeat(5000)], places: ["state"] },
     { measures: ["own"], places: ["x".repeat(5000)] }]) {
-    expect((await run(input)).text.length).toBeLessThan(300);
+    // Every error ends with the data line; the bound is on what comes before it.
+    expect((await run(input)).text.split("\nData: site build ")[0]!.length).toBeLessThan(300);
   }
 });
 

@@ -5,6 +5,7 @@ import { getSource } from "../../src/server/tools/get-source.js";
 import { searchLibrary } from "../../src/server/tools/search-library.js";
 import { searchSources } from "../../src/server/tools/search-sources.js";
 import { ds } from "../helpers/ds.js";
+import { dataLine } from "../../src/server/envelope.js";
 
 const ids = (o: ReturnType<typeof searchSources.run>) => (o.envelope.sources ?? []).map((s) => s.id);
 const CITE_ONLY = ["pew-religious-landscape", "williams-institute", "us-religion-census-2020"];
@@ -132,7 +133,7 @@ describe("cite-only", () => {
 test("unknown source id", () => {
   const o = getSource.run(ds, { sourceId: "hdma" });
   expect(o.isError).toBe(true);
-  expect(o.text).toBe('No source has the id "hdma".\nCall search_sources to find source ids.');
+  expect(o.text).toBe(`No source has the id "hdma".\nCall search_sources to find source ids.\n${dataLine(ds)}`);
   expect(o.envelope).toMatchObject({ view: "none", headline: 'No source has the id "hdma".' });
   expect(getSource.run(ds, { sourceId: "pew" }).text).toContain("Did you mean: pew-religious-landscape");
 });

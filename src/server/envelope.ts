@@ -150,12 +150,14 @@ export function figureTable(values: EnvelopeValue[]): string {
   );
 }
 
+/** Every error text ends with the data line and the unofficial notice, as every answer does. */
 export function errorOutput(
   ds: Dataset, query: Record<string, unknown>, message: string, candidates: string[] = [],
+  help: string[] = ["Call list_catalog to see valid ids."],
 ): ToolOutput {
   const suggestion = candidates.length > 0 ? [`Did you mean: ${candidates.join(", ")}?`] : [];
   return {
-    text: [message, ...suggestion, "Call list_catalog to see valid ids."].join("\n"),
+    text: [message, ...suggestion, ...help, dataLine(ds)].join("\n"),
     envelope: { ...baseEnvelope(ds, "none", query), headline: message },
     isError: true,
   };

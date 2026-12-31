@@ -3,7 +3,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { afterEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { createServer } from "../../src/server/createServer.js";
-import { SOURCE_DATA_NOTE, UNOFFICIAL } from "../../src/server/envelope.js";
+import { dataLine, SOURCE_DATA_NOTE, UNOFFICIAL } from "../../src/server/envelope.js";
 import { TOOLS } from "../../src/server/tools/index.js";
 import { listCatalog } from "../../src/server/tools/list-catalog.js";
 import { ANNOTATIONS, type ToolDef } from "../../src/server/tools/tool-def.js";
@@ -52,7 +52,7 @@ test("a throwing tool yields a plain message with no path or stack", async () =>
   const result = await client.callTool({ name: "boom", arguments: {} });
   expect(result.isError).toBe(true);
   expect(firstText(result.content)).toBe(
-    "Something went wrong inside the server.\nCall list_catalog to see valid ids.");
+    `Something went wrong inside the server.\nCall list_catalog to see valid ids.\n${dataLine(ds)}`);
   expect(JSON.stringify(result)).not.toMatch(/ENOENT|secret|\/Users|\n\s+at /);
   expect(log).toHaveBeenCalledOnce();
   await client.close();

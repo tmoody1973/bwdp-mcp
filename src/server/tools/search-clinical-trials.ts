@@ -38,10 +38,10 @@ const notices = (ds: Dataset, condition: string): string[] =>
 /** An error with its own text: the shared one points to list_catalog, which lists no cities. */
 function refuse(
   ds: Dataset, query: Record<string, unknown>, message: string, under: string[],
-  help: string, candidates: string[] = [],
+  help: string,
 ): ToolOutput {
-  const out = errorOutput(ds, query, message, candidates);
-  return { ...out, text: [message, ...under, help].join("\n"), envelope: { ...out.envelope, caveats: under } };
+  const out = errorOutput(ds, query, message, [], [...under, help]);
+  return { ...out, envelope: { ...out.envelope, caveats: under } };
 }
 
 function unknownCity(ds: Dataset, query: Record<string, unknown>, city: string, under: string[]): ToolOutput {
@@ -51,7 +51,7 @@ function unknownCity(ds: Dataset, query: Record<string, unknown>, city: string, 
   const help = candidates.length > 0
     ? `Did you mean: ${candidates.join(", ")}?`
     : `No stored city starts like ${echo(city)}. Cities listed: ${cities.join(", ")}.`;
-  return refuse(ds, query, message, under, help, candidates);
+  return refuse(ds, query, message, under, help);
 }
 
 function studyBlock({ nctId, title, conditions, sites, url }: Study): string {

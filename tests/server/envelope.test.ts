@@ -108,12 +108,13 @@ test("source lines: one per distinct source and period", () => {
 test("error output offers candidates and points at list_catalog", () => {
   const o = errorOutput(ds, {}, 'Unknown place "Milwakee".', ["Milwaukee County"]);
   expect(o.isError).toBe(true);
-  expect(o.text).toBe('Unknown place "Milwakee".\nDid you mean: Milwaukee County?\nCall list_catalog to see valid ids.');
+  expect(o.text).toBe('Unknown place "Milwakee".\nDid you mean: Milwaukee County?\nCall list_catalog to see valid ids.\n'
+    + dataLine(ds));
   expect(o.envelope.headline).toBe('Unknown place "Milwakee".');
 });
 
 test("error output without candidates", () => {
-  expect(errorOutput(ds, {}, "Nope.").text).toBe("Nope.\nCall list_catalog to see valid ids.");
+  expect(errorOutput(ds, {}, "Nope.").text).toBe(`Nope.\nCall list_catalog to see valid ids.\n${dataLine(ds)}`);
 });
 
 test("data line uses honest wording", () => {
