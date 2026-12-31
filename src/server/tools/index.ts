@@ -2,8 +2,13 @@
 import { calculateGap } from "./calculate-gap.js";
 import { compareCounties } from "./compare-counties.js";
 import { explainChange } from "./explain-change.js";
+import { findBusinessSupport } from "./find-business-support.js";
+import { findHelp } from "./find-help.js";
 import { getMeasure } from "./get-measure.js";
 import { listCatalog } from "./list-catalog.js";
 import type { ToolDef } from "./tool-def.js";
 
-export const TOOLS: readonly ToolDef[] = [listCatalog, getMeasure, explainChange, compareCounties, calculateGap];
+export const TOOLS: readonly ToolDef[] = [
+  listCatalog, getMeasure, explainChange, compareCounties, calculateGap,
+  findHelp, findBusinessSupport,
+];

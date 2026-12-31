@@ -188,3 +188,29 @@
   expect:
     headlineIncludes: "already at or past every comparison rate"
     target: { label: "Best county: Dane County", estimateDisplay: "Already there" }
+- id: gq-16
+  q: Who gives loans to Black-owned businesses in Wisconsin?
+  tool: find_business_support
+  args: { need: "loans" }
+  expect:
+    textOrder: ["program(s) for loans.", "**WWBIC**", "Always confirm details with the program."]
+- id: gq-19
+  q: Where can I get help with health insurance?
+  tool: find_help
+  args: { need: "health insurance" }
+  expect:
+    textIncludes: ["Always confirm details with the program."]
+- id: gq-help-none
+  q: Where can I get help with yacht repair?
+  tool: find_help
+  args: { need: "yacht repair" }
+  expect:
+    headlineIncludes: "No listed program matches \"yacht repair\"."
+    textIncludes: ["Needs listed: Health insurance", "list_catalog"]
+- id: gq-business-no-place
+  q: Who helps Black-owned businesses in Atlantis County?
+  tool: find_business_support
+  args: { place: "Atlantis" }
+  expect:
+    isError: true
+    headlineIncludes: "No place matches \"Atlantis\"."
