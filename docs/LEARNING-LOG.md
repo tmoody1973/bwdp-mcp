@@ -50,7 +50,10 @@ publisher's name and web address.
 **Happened.** We checked a sample of 21 figures with the original publishers. 20
 matched exactly. One could not be checked at first because the technical college fact
 book link is dead. An archived copy later confirmed it (6.3% of graduates). We also
-found one note citing the wrong source. Margins of error were not checked.
+found one note that cites a single source for two facts: the sickle cell birth count is
+in the CDC report the site links, and the line about 1,400 people living with the
+disease comes from Wisconsin's own sickle cell program. Margins of error were not
+checked.
 
 **Now believe.** Tests in this project show we copied faithfully. They cannot show the
 site is right. That takes a separate look at the publisher.

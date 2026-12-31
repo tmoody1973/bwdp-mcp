@@ -16,8 +16,8 @@ Three defects in this plan were found and fixed:
 3. The 2020 U.S. Religion Census was marked license `unknown`. After its terms were
    read it became the third cite-only source.
 
-Where the task text below disagrees with the code on matching rules or file locations,
-the code wins.
+Where the task text below disagrees with the code on matching rules, file locations or
+the number of cite-only sources (the text says two, there are three), the code wins.
 
 **Goal:** Turn the Black Wisconsin Data Project website's embedded data into three validated, committed files the server can load, with tests proving nothing changed on the way.
 
