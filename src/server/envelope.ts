@@ -97,14 +97,46 @@ export function sourceRefs(values: EnvelopeValue[]): string[] {
   return values.map((value) => sources.get(sourceKey(value))!.ref);
 }
 
+/** What differs, by outcome. `match` and these two are the compared outcomes; the others are never counted. */
+const DIFFERENCE: Partial<Record<NonNullable<EnvelopeValue["check"]>["outcome"], string>> = {
+  "value-differs": "figure", "margin-differs": "margin of error",
+};
+
+/** Past this many, naming each difference would push a long answer over its size budget. */
+const MAX_NAMED = 20;
+
+/** One line saying how the answer's compared figures fared, or nothing when none was compared. */
+function checkedLines(values: EnvelopeValue[]): string[] {
+  const compared = [...new Map(values
+    .filter((v) => v.check && (v.check.outcome === "match" || DIFFERENCE[v.check.outcome]))
+    .map((v) => [JSON.stringify([v.placeId, v.measureId, v.group]), v] as const)).values()];
+  const [first] = compared;
+  if (!first) return [];
+  const total = compared.length;
+  const differing = compared.filter((v) => v.check!.outcome !== "match");
+  const matching = total - differing.length;
+  const noun = `Black-resident figure${total === 1 ? "" : "s"}`;
+  const count = differing.length === 0
+    ? (total === 1 ? `the ${noun} here matches.` : `the ${total} ${noun} here match.`)
+    : `${matching} of ${total === 1 ? "" : "the "}${total} ${noun} here ${total === 1 ? "matches" : "match"}.`;
+  const sentences = differing.slice(0, MAX_NAMED).map((v) => `For ${v.measureTitle} in ${v.placeName} (${v.source.period}), `
+    + `the Census Bureau's ${DIFFERENCE[v.check!.outcome]} is different; the figure shown is the site's.`);
+  const rest = differing.length - sentences.length;
+  if (rest > 0) sentences.push(`${rest} more differ in the same way or in their margin of error; `
+    + "structuredContent.values marks each one.");
+  return [[`Checked against the Census Bureau's own data on ${day(first.check!.checkedAt)}: ${count}`,
+    ...sentences].join(" ")];
+}
+
 /** Numbered to match the Source column of figureTable when both get the same values. */
 export function sourceLines(values: EnvelopeValue[]): string[] {
-  return [...numberSources(values).values()].map(({ ref, source, urls }) => {
+  const lines = [...numberSources(values).values()].map(({ ref, source, urls }) => {
     const table = source.table ? `, table ${source.table}` : "";
     const line = `${ref} Source: ${source.name}, ${source.period}${table}. ${source.url} `
       + `(copied from the site on ${day(source.lastIngested)})`;
     return urls.size > 1 ? line + OTHER_LINKS : line;
   });
+  return [...lines, ...checkedLines(values)];
 }
 
 export function dataLine(ds: Dataset): string {

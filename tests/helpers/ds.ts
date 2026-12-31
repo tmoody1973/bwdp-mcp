@@ -1,3 +1,4 @@
-import { loadDataset } from "../../src/data/load.js";
+import { loadDataset, type Dataset } from "../../src/data/load.js";
 
-export const ds = loadDataset();
+/** No checks, so a data pull request that fills data/checks.json cannot move any pinned text. */
+export const ds: Dataset = { ...loadDataset(), checks: new Map() };

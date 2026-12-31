@@ -112,6 +112,8 @@ Claude's calls (not yet confirmed by Tarik; reject any of them):
 - Dates are labelled for what they are. Until a connector has fetched a source
   itself, `lastIngested` is the date we copied the value from the site, and text
   output says "copied from the site on <date>", never "verified" or "checked".
+  "Checked" may be said only of a figure a connector has fetched and compared, with
+  the date of that comparison.
 - A nightly job compares the committed extract with the live site and opens a pull
   request showing which figures moved.
 

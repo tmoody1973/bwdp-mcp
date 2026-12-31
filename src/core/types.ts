@@ -1,3 +1,5 @@
+import type { Finding } from "../data/checks-schema.js";
+
 export type Unit = "rate" | "usd" | "count" | "percent" | "usd_millions" | "number";
 export type Group = "black" | "prior" | "all" | "hispanic" | "asian" | "white" | "us";
 export type EnvelopeValue = {
@@ -6,6 +8,8 @@ export type EnvelopeValue = {
   margin: number | null; reliability: "ok" | "care" | "low" | "unflagged"; base: number | null;
   source: { id: string; name: string; url: string; table?: string; period: string;
             lastIngested: string; ingestKind: "site-copy" | "connector" };
+  /** Present only when the scheduled check has a result for exactly this figure. */
+  check?: { outcome: Finding["outcome"]; checkedAt: string };
 };
 export type Cell = string | { t: string; u: string };   // a cell is text, or a link
 export type Envelope = {

@@ -1,9 +1,11 @@
 /** Read, validate, merge the national figures into the state record, index and freeze. */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { Bwdp, BuildFile } from "./schema.js";
+import { ChecksFile, type Finding } from "./checks-schema.js";
+import { ACS_CORE_ID } from "./schema.js";
 import { SourcesFile, type SourceRecord, type LibraryEntry } from "./source-schema.js";
 
 export type Measure = Bwdp["measures"][number];
@@ -17,6 +19,9 @@ export type PublishedMeasure = {
   id: string; t: string; area: string; unit: "%" | "" | "$" | "$M"; better: "high" | "low" | "";
   sourceIds: string[];
 };
+export type Check = { outcome: Finding["outcome"]; checkedAt: string };
+export const checkKey = (placeId: string, measureId: string, group: "b" | "pb"): string =>
+  `${placeId} ${measureId} ${group}`;
 export type Dataset = Readonly<{
   bwdp: Omit<Bwdp, "places"> & { places: Place[] }; sources: SourcesFile; build: BuildFile;
   placeById: ReadonlyMap<string, Place>; measureById: ReadonlyMap<string, Measure>;
@@ -24,6 +29,7 @@ export type Dataset = Readonly<{
   publishedMeasures: readonly PublishedMeasure[];
   topicById: ReadonlyMap<string, Topic>;
   trackedById: ReadonlyMap<string, SourceRecord>; libraryById: ReadonlyMap<string, LibraryEntry>;
+  checks: ReadonlyMap<string, Check>; // by checkKey; only findings about the figures now held
 }>;
 
 function readValidated<T>(path: string, schema: z.ZodType<T>): T {
@@ -76,6 +82,25 @@ function toPublishedMeasure(rows: readonly PublishedRow[]): PublishedMeasure {
   return { id, t, area, unit, better, sourceIds: [...new Set(rows.map((row) => row.sourceId))] };
 }
 
+/**
+ * A finding speaks only for the exact figure it was made about. The nightly site check can move a figure, so one
+ * whose stored value, margin or period is no longer current is dropped, as is anything about a withheld figure.
+ */
+function loadChecks(path: string, bwdp: Dataset["bwdp"]): Dataset["checks"] {
+  if (!existsSync(path)) return new Map();
+  const { checkedAt, findings } = readValidated(path, ChecksFile);
+  const places = byId(bwdp.places);
+  const core = new Set<string>(bwdp.measures.filter((m) => m.sourceId === ACS_CORE_ID).map((m) => m.id));
+  const periods = { b: bwdp.meta.period, pb: bwdp.meta.prior };
+  const isCurrent = ({ placeId, measureId, group, period, site }: Finding): boolean => {
+    const figure = places.get(placeId)?.m[measureId]?.[group];
+    return !!site && !!figure && core.has(measureId) && figure.q !== "low"
+      && figure.v === site.v && figure.m === site.m && period === periods[group];
+  };
+  return new Map(findings.filter(isCurrent).map((f) =>
+    [checkKey(f.placeId, f.measureId, f.group), Object.freeze({ outcome: f.outcome, checkedAt })] as const));
+}
+
 export function loadDataset(dir = "data"): Dataset {
   const raw = readValidated(join(dir, "bwdp.json"), Bwdp);
   const sources = deepFreeze(readValidated(join(dir, "sources.json"), SourcesFile));
@@ -92,5 +117,6 @@ export function loadDataset(dir = "data"): Dataset {
     topicById: byId(bwdp.topics),
     trackedById: byId(sources.tracked),
     libraryById: byId(sources.library),
+    checks: loadChecks(join(dir, "checks.json"), bwdp),
   });
 }
