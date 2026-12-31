@@ -10,33 +10,33 @@
   args: { measures: ["own"], places: ["state"] }
   expect:
     values:
-      - { measure: "own", place: "state", group: black, display: "27.3%" }
-      - { measure: "own", place: "state", group: prior, display: "25.5%" }
-      - { measure: "own", place: "state", group: white, display: "72.7%" }
+      - { measure: "own", place: "state", group: black, display: "27.3%", period: "2020-2024" }
+      - { measure: "own", place: "state", group: prior, display: "25.5%", period: "2015-2019" }
+      - { measure: "own", place: "state", group: white, display: "72.7%", period: "2020-2024" }
 - id: gq-02
   q: What is the Black homeownership rate in Milwaukee County?
   tool: get_measure
   args: { measures: ["own"], places: ["079"] }
   expect:
     values:
-      - { measure: "own", place: "079", group: black, display: "27.9%" }
+      - { measure: "own", place: "079", group: black, display: "27.9%", period: "2020-2024" }
 - id: gq-06
   q: How many Black adults in Wisconsin have a bachelor's degree?
   tool: get_measure
   args: { measures: ["bachelors"], places: ["state"] }
   expect:
     values:
-      - { measure: "bachelors", place: "state", group: black, display: "16.7%" }
-      - { measure: "bachelors", place: "state", group: white, display: "34.9%" }
-      - { measure: "bachelors", place: "state", group: us, display: "25.4%" }
+      - { measure: "bachelors", place: "state", group: black, display: "16.7%", period: "2020-2024" }
+      - { measure: "bachelors", place: "state", group: white, display: "34.9%", period: "2020-2024" }
+      - { measure: "bachelors", place: "state", group: us, display: "25.4%", period: "2020-2024" }
 - id: gq-09
   q: How many Black children in Wisconsin live in poverty?
   tool: get_measure
   args: { measures: ["childpov"], places: ["state"] }
   expect:
     values:
-      - { measure: "childpov", place: "state", group: black, display: "34.5%" }
-      - { measure: "childpov", place: "state", group: prior, display: "41.0%" }
+      - { measure: "childpov", place: "state", group: black, display: "34.5%", period: "2020-2024" }
+      - { measure: "childpov", place: "state", group: prior, display: "41.0%", period: "2015-2019" }
 - id: gq-10
   q: What is Black child poverty in Milwaukee County?
   tool: get_measure
@@ -44,15 +44,15 @@
   expect:
     textIncludes: ["73,160"]
     values:
-      - { measure: "childpov", place: "079", group: black, display: "37.3%" }
+      - { measure: "childpov", place: "079", group: black, display: "37.3%", period: "2020-2024" }
 - id: gq-12
   q: How often are Black home loan applicants denied?
   tool: get_measure
   args: { measures: ["denial"], places: ["state"] }
   expect:
     values:
-      - { measure: "denial", place: "state", group: black, display: "36.8%" }
-      - { measure: "denial", place: "state", group: prior, display: "28.5%" }
+      - { measure: "denial", place: "state", group: black, display: "36.8%", period: "2025" }
+      - { measure: "denial", place: "state", group: prior, display: "28.5%", period: "2020" }
 - id: gq-14
   q: How many Black third graders in Milwaukee County read at grade level?
   tool: get_measure
@@ -67,7 +67,7 @@
   args: { measures: ["income"], places: ["state"] }
   expect:
     values:
-      - { measure: "income", place: "state", group: black, display: "$43,296" }
+      - { measure: "income", place: "state", group: black, display: "$43,296", period: "2020-2024" }
 - id: gq-18
   q: What is the homeownership rate in Milwakee?
   tool: get_measure
@@ -104,8 +104,8 @@
   expect:
     change: { significant: true, deltaDisplay: "-4.0 points" }
     values:
-      - { measure: "poverty", place: "state", group: prior, display: "31.3%" }
-      - { measure: "poverty", place: "state", group: black, display: "27.3%" }
+      - { measure: "poverty", place: "state", group: prior, display: "31.3%", period: "2015-2019" }
+      - { measure: "poverty", place: "state", group: black, display: "27.3%", period: "2020-2024" }
 - id: gq-05
   q: Did Black unemployment in Wisconsin fall?
   tool: explain_change
@@ -199,7 +199,8 @@
   tool: find_help
   args: { need: "health insurance" }
   expect:
-    textIncludes: ["Always confirm details with the program."]
+    headlineIncludes: "1 program(s) for \"health insurance\"."
+    textIncludes: ["**Covering Wisconsin**", "Always confirm details with the program."]
 - id: gq-help-none
   q: Where can I get help with yacht repair?
   tool: find_help
@@ -290,7 +291,7 @@
   tool: search_clinical_trials
   args: { city: "Madison" }
   expect:
-    headlineIncludes: "studies match in Madison."
+    headlineIncludes: "384 of 890 studies match in Madison."
     textIncludes: ["Showing the first 20 of ", "Who joined studies held only in Wisconsin"]
 - id: gq-help-rent
   q: I need help with rent.
@@ -310,7 +311,7 @@
   tool: get_topic_brief
   args: { topic: "housing" }
   expect:
-    headlineIncludes: "27.3%"
+    headlineIncludes: "Homeownership rate for Black residents: 27.3% (2020-2024)"
     textOrder: ["### Next step", "**HUD-approved housing counselors**", "Always confirm details with the program.", "[1] Source:"]
 - id: gq-26
   q: What does the data say about faith?

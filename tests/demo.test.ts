@@ -18,7 +18,8 @@ const textOf = async (name: string, args: Record<string, unknown>) => (await cal
 describe("demo moments", () => {
   test("1: did Black homeownership really change?", async () => {
     const text = await textOf("explain_change", { measure: "own", place: "state" });
-    for (const part of ["27.3%", "+1.8 points", "a real change"]) expect(text).toContain(part);
+    const table = "https://data.census.gov/table/ACSDT5Y2024.B25003B?g=040XX00US55";
+    for (const part of ["27.3%", "+1.8 points", "a real change", table]) expect(text).toContain(part);
   });
 
   test("2: county child poverty, with the small-county caveat", async () => {
@@ -34,11 +35,12 @@ describe("demo moments", () => {
   });
 
   test("4: business support, with a link and the confirm line", async () => {
-    const out = await call("find_business_support", { need: "loans" });
+    const out = await call("find_business_support", { need: "loans", place: "Milwaukee" });
     const programs = out.envelope.programs ?? [];
     expect(programs.length).toBeGreaterThan(0);
     expect(programs[0]!.link).toMatch(/^https?:\/\//);
     expect(out.text).toContain(programs[0]!.link);
+    expect(out.text).toContain("**WWBIC**");
     expect(out.text).toContain("Always confirm details with the program.");
   });
 
@@ -61,7 +63,9 @@ describe("demo moments", () => {
 describe("what answers must not say", () => {
   test("a gap answer makes no prediction", async () => {
     const text = await textOf("calculate_gap", { measure: "own", targets: ["white"] });
-    expect(text).not.toMatch(/\bwill (reach|be|rise|fall|close)\b|projected|predicted|by 20[3-9]\d/i);
+    // The one allowed use of the word is the sentence that denies it.
+    const rest = text.replaceAll("It is not a forecast.", "");
+    expect(rest).not.toMatch(/forecast|projected|predicted|\bwill (reach|be|rise|fall|close)\b|by 20[3-9]\d/i);
   });
 
   test("cite-only sources show no figure", async () => {
@@ -73,5 +77,12 @@ describe("what answers must not say", () => {
     for (const need of ["help with rent", "health insurance"]) {
       expect(await textOf("find_help", { need })).not.toMatch(/statewide/i);
     }
+  });
+
+  test("a filtered catalog lists only that topic's measures", async () => {
+    const text = await textOf("list_catalog", { topics: ["housing"] });
+    const measures = text.slice(text.indexOf("\nMeasures\n"), text.indexOf("\nPlaces\n"));
+    const ids = measures.split("\n").filter((line) => line.startsWith("| ")).slice(1).map((line) => line.split("|")[1]!.trim());
+    expect(ids).toEqual(["own"]);
   });
 });

@@ -4,7 +4,7 @@ This is an MCP server: a small program that lets AI assistants call tools. Its t
 
 Unofficial experiment by Tarik Moody. Data from the Black Wisconsin Data Project. Not operated by the Fields Institute.
 
-- Every number comes from a copy of the site's data. Figures in answers come with their source, the period they cover and the date they were copied.
+- Every number comes from a copy of the site's data. Figures in answers come with their source and the date they were copied, and the period they cover where the site gives one.
 - Nothing is estimated or forecast.
 - It is not deployed yet. There is no hosted address to connect to. You run it on your own computer.
 
@@ -41,6 +41,8 @@ pnpm -s start -- --stdio  # for an assistant on the same computer
 pnpm dev                  # HTTP for development, on port 3001 at /mcp
 ```
 
+`pnpm dev` listens on every network interface with no login, so anyone on your network can reach it; run it only on a network you trust.
+
 Keep the `-s` in the stdio command. Without it, pnpm prints a banner that breaks the connection.
 
 ## Add it to Claude Code
@@ -55,10 +57,10 @@ claude mcp add bwdp -- pnpm -s --dir <path> start -- --stdio
 
 The figures, sources, programs, research library and study list are copied from the Black Wisconsin Data Project site into `data/`. Three sources may be cited but not copied: Pew Research Center, the Williams Institute and the 2020 U.S. Religion Census. For those, the server gives the link and no figure.
 
-To take a new copy:
+To take a new copy (`--fetch` uses the network and rewrites files under `data/` and `tests/fixtures/site-D.json`):
 
 ```sh
-pnpm extract --fetch   # downloads the site's page and rewrites data/
+pnpm extract --fetch   # downloads the site's page and rewrites the copy
 pnpm check
 pnpm audit:sources     # checks that every figure still has its source
 ```
@@ -67,7 +69,7 @@ Do not edit `data/bwdp.json` by hand. A new copy can change figures, so some tes
 
 ## How numbers are handled
 
-Figures are copied, not recalculated. The server works out new figures only in three documented calculations:
+Figures are copied, not recalculated. The server works out new statistics only in three documented calculations:
 
 1. **Change over time** (`explain_change`): the difference between two periods, tested against the margins of error.
 2. **County comparison** (`compare_counties`): the order of the counties. Counties with very few Black residents are not ranked by default.
