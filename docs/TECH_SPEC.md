@@ -439,27 +439,30 @@ Server `instructions` (short, shown to the model):
 Every tool returns `structuredContent` (the view's data contract) and a `content` text block (for non-UI hosts). Claude Code receives the `structuredContent` JSON as the tool result; the text block is used by every other host and by humans.
 
 ```ts
+type Unit = "rate" | "usd" | "count" | "percent" | "usd_millions" | "number";
+type Group = "black" | "prior" | "all" | "hispanic" | "asian" | "white" | "us";
+type EnvelopeValue = {
+  placeId: string; placeName: string; measureId: string; measureTitle: string; group: Group;
+  value: number | null; unit: Unit; display: string;
+  margin: number | null; reliability: "ok" | "care" | "low"; base: number | null;
+  source: { id: string; name: string; url: string; table?: string; period: string;
+            lastIngested: string; ingestKind: "site-copy" | "connector" };
+};
+type Cell = string | { t: string; u: string };   // a cell is text, or a link
 type Envelope = {
   view: "brief" | "county-compare" | "find-help" | "gap-calculator" | "sources" | "none";
-  query: Record<string, unknown>;          // echo of inputs, for the view's controls
-  headline: string;                        // one-sentence answer
-  values: Array<{
-    placeId: string; placeName: string; measureId: string; measureTitle: string;
-    group: "black" | "prior" | "all" | "hispanic" | "asian" | "white" | "us";
-    value: number | null; unit: "rate" | "usd" | "count";
-    display: string;                       // server-formatted, e.g. "27.3%"
-    margin: number | null; reliability: "ok" | "care" | "low";
-    base: number | null;
-    source: { id: string; name: string; url: string; table?: string; period: string; lastIngested: string | null };
-  }>;
-  change?: { delta: number; deltaDisplay: string; combinedMargin: number; significant: boolean; verdict: string };
-  rankings?: Array<{ placeId: string; placeName: string; display: string; value: number | null; reliability: string; base: number | null; excludedReason?: string }>;
+  query: Record<string, unknown>; headline: string; values: EnvelopeValue[];
+  change?: { delta: number; deltaDisplay: string; combinedMargin: number | null; significant: boolean | null; verdict: string };
+  rankings?: Array<{ rank: number | null; placeId: string; placeName: string; display: string; value: number | null;
+                     margin: number | null; reliability: string; base: number | null; excludedReason?: string }>;
   targets?: Array<{ label: string; display: string; estimate: number | null; estimateDisplay: string; alreadyThere: boolean }>;
-  programs?: Program[];
-  sources?: SourceRecord[];
-  tables?: Array<{ title: string; heads: string[]; rows: string[][] }>;
+  programs?: Array<{ area: string; need: string; name: string; link: string; whatItDoes: string; whoCanUse: string; cost: string; checked: string }>;
+  sources?: Array<Record<string, unknown>>;
+  tables?: Array<{ title: string; heads: string[]; rows: Cell[][]; note?: string; sources?: Array<{ t: string; u: string }> }>;
+  studies?: Array<{ nctId: string; title: string; conditions: string[]; url: string; sites: Array<{ name: string; city: string }> }>;
   caveats: string[];
-  dataStatus: { buildId: string; siteBuilt: string; copiedAt: string; newestData: Record<string, string>; stale: string[] };
+  dataStatus: { buildId: string; siteBuilt: string; copiedAt: string; stale: string[] };
+  unofficial: string;
   isForecast: false;
 };
 ```
