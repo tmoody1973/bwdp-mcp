@@ -6,7 +6,7 @@ Unofficial experiment by Tarik Moody. Data from the Black Wisconsin Data Project
 
 - Every number comes from a copy of the site's data. Figures in answers come with their source and the date they were copied, and the period they cover where the site gives one.
 - Nothing is estimated or forecast.
-- It is not deployed yet. There is no hosted address to connect to. You run it on your own computer.
+- A hosted copy runs at `https://bwdp.moodyco.dev/mcp`. It needs no account and is limited to 60 requests a minute per visitor. You can also run it on your own computer.
 
 One gap to know about: the list of places from `list_catalog` shows each place's Black resident count with its period but no source. The site also publishes a second, larger statewide count, and its data does not state here how the two differ.
 
@@ -47,11 +47,31 @@ Keep the `-s` in the stdio command. Without it, pnpm prints a banner that breaks
 
 ## Add it to Claude Code
 
-Replace `<path>` with the folder that holds this project.
+The hosted copy:
+
+```sh
+claude mcp add --transport http bwdp https://bwdp.moodyco.dev/mcp
+```
+
+Or your own copy. Replace `<path>` with the folder that holds this project.
 
 ```sh
 claude mcp add bwdp -- pnpm -s --dir <path> start -- --stdio
 ```
+
+## Add it to claude.ai
+
+In claude.ai, open Settings, then Connectors, then add a custom connector with the address `https://bwdp.moodyco.dev/mcp`. Leave the sign-in fields empty: the server has no login.
+
+## How the hosted copy is run
+
+- A change reaches the server only through a pull request. GitHub runs `pnpm check`, the source audit and the build on it, and `main` will not accept it while that check is red.
+- When the check passes on `main`, GitHub asks Coolify (the tool that runs apps on the host) to build and release it, then asks the live server which version it is running and fails loudly if it is not the tested one.
+- `https://bwdp.moodyco.dev/healthz` shows the running version as `commit`.
+- `pnpm smoke https://bwdp.moodyco.dev` connects a real client and checks the health, the 13 tools and one real answer.
+- Every night a job downloads the site again. If its data changed, it opens a pull request for the owner to approve. Nothing changes on the server until that is merged.
+
+**To roll back:** in Coolify, open the `bwdp-mcp` app, then Rollback, then press "Roll Back To This Image" on the build you want. Tried on 2026-12-31: the earlier version was answering about 25 seconds after the click. For up to a minute or so both versions answer while Coolify swaps them. To return to the latest, run the `deploy` workflow by hand on GitHub (about 40 seconds).
 
 ## Where the data comes from
 

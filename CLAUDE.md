@@ -14,8 +14,9 @@ docs/TECH_SPEC.md for contracts. Plan first in plan mode, then build each issue 
 - MCP Inspector: npx @modelcontextprotocol/inspector
 - Smoke check against a running server: pnpm smoke [url]   # real client: health, 13 tools, one call
 - Build the image locally: docker build -t bwdp-mcp:test .
-- Deploy (S2, not built yet): push to main; .github/workflows/deploy.yml runs check + audit:sources, then triggers the Coolify deploy (https://bwdp.moodyco.dev/mcp)
-- Rollback: redeploy the previous build in Coolify
+- Deploy: merge a pull request into main (direct pushes are refused). ci.yml runs check + audit:sources + build; on success deploy.yml asks Coolify to release and confirms /healthz reports that commit (https://bwdp.moodyco.dev/mcp)
+- Rollback: Coolify > bwdp-mcp app > Rollback > "Roll Back To This Image" (about 25 s). Return to latest: run the deploy workflow by hand
+- Nightly: site-check.yml downloads the site; if its data changed it opens a pull request. Its check is held until someone presses "Approve and run workflows"
 - Design decisions: docs/DESIGN_NOTES.md (wins over PRD and spec where they differ)
 
 ## Hard rules
