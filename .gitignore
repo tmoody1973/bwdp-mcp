@@ -2,6 +2,7 @@ node_modules
 dist
 .env
 data/raw
+data/candidate/
 
 # local machine files
 .DS_Store

@@ -51,7 +51,7 @@ function priorEndYear(ds: Dataset): string {
   return year;
 }
 
-function censusUrl(ds: Dataset, place: Place, table: string, group: Group): string {
+export function censusUrl(ds: Dataset, place: Place, table: string, group: Group): string {
   const year = group === "prior" ? priorEndYear(ds) : ds.bwdp.meta.year;
   const county = place.id === "state" ? "040XX00US55" : `050XX00US55${place.id}`;
   const geo = group === "us" ? "010XX00US" : county;
