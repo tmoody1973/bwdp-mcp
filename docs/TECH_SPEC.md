@@ -249,7 +249,7 @@ The site's compact shape (`b`, `pb`, `all`, `h`, `a`, `w`, `us`, `q`, `m`, `n`) 
 
 **Reliability.** Keep the site's `q` field as published. `care` renders an asterisk ("Use with caution"). `low` or `v == null` renders "Not available" and the value is excluded from rankings. Do not recompute `q` unless a Linear issue approves a method change.
 
-**Change significance (`explain_change`).** Let `d = v_now − v_prior`. Let `e = hypot(m_now, m_prior)`, where a missing margin counts as 0. The change is *significant* when `|d| > e`. The verdict text is "a real change" or "within the margin of error, so not a reliable change". Example: statewide poverty fell 4.0 points (31.3% → 27.3%); combined margin 1.44 points; significant. Unemployment fell 0.77 points; combined margin 0.85 points; not significant.
+**Change significance (`explain_change`).** Let `d = v_now − v_prior`. Let `e = hypot(m_now, m_prior)`, The change is *significant* when `|d| > e`. When either margin is missing or zero the change is not tested: it is reported as such, never as a margin of 0. The verdict text is "a real change" or "within the margin of error, so not a reliable change". Example: statewide poverty fell 4.0 points (31.3% → 27.3%); combined margin 1.44 points; significant. Unemployment fell 0.77 points; combined margin 0.85 points; not significant.
 
 **Gap (`calculate_gap`).** Let `best` be the county with the highest (or lowest, if lower is better) reliable estimate among counties with `black >= 1000`. Targets, in order: the best county, Black residents statewide (omitted when place is state), Black residents nationwide (`us`), everyone in the place, White residents in the place. For each target that is better than the current value, the estimate is `round(base_n × |target − current|)`. Otherwise the text is "Already there". When `base_n` is missing (for example, HMDA), the tool returns a rate-only answer and says so. Every gap result carries `isForecast: false` and the note: "This shows counts at a point in time. It is not a forecast."
 
@@ -501,7 +501,7 @@ Common conventions: ids are stable strings (`own`, `p:third-grade-reading`, `079
 |--:|---|---|---|---|
 | 1 | `list_catalog` | `{ topics?: string[] }` | topics (id, title, measureCount), measures (id, title, area, unit, better, source), places (id, name, black), counts | none |
 | 2 | `get_measure` | `{ measures: string[1..5], places: string[1..5], groups?: ("black"|"prior"|"all"|"hispanic"|"asian"|"white"|"us")[] = all }` | `values[]`, caveats | `brief` |
-| 3 | `compare_counties` | `{ measure: string, sort?: "asc"|"desc", minBlack?: number = 1000, onlyReliable?: boolean = false, limit?: number = 15, flagUnreliable?: boolean = true }` | `rankings[]` with `excludedReason` for small or unreliable counties, `values[]` for state | `county-compare` |
+| 3 | `compare_counties` | `{ measure: string, sort?: "asc"|"desc", minBlack?: number = 1000, onlyReliable?: boolean = false, limit?: number = 15 }` | `rankings[]` with `excludedReason` for small or unreliable counties, `values[]` for state | `county-compare` |
 | 4 | `explain_change` | `{ measure: string, place: string }` | `change`, `values[]` (prior + current), verdict, caveats | `brief` |
 | 5 | `calculate_gap` | `{ measure: string, place: string = "state", targets?: ("best_county"|"state"|"us"|"everyone"|"white")[] = all }` | `targets[]`, method note, `isForecast: false` | `gap-calculator` |
 | 6 | `get_topic_brief` | `{ topic: string, place?: string = "state" }` | featured stats (`values[]`), `tables[]`, next-step programs, trials or diaspora rows where relevant | `brief` |
@@ -530,7 +530,7 @@ Common conventions: ids are stable strings (`own`, `p:third-grade-reading`, `079
       "source": { "id": "acs-core", "name": "Census Bureau, American Community Survey", "table": "B17020B",
         "url": "https://data.census.gov/table/ACSDT5Y2024.B17020B?g=040XX00US55", "period": "2020-2024", "lastIngested": "2026-12-31T06:00:00Z" } }
   ],
-  "caveats": ["Counties with fewer than 1,000 Black residents are not ranked.", "Estimates marked care have wide margins of error."],
+  "caveats": ["Counties with fewer than 1,000 Black residents are not ranked.", "Figures marked \"use with caution\" carry the site's own reliability flag."],
   "dataStatus": { "buildId": "2026.12.31-1", "siteBuilt": "December 31, 2026", "copiedAt": "2026-12-31T06:00:00Z", "newestData": { "acs-core": "2020-2024" }, "stale": [] },
   "isForecast": false
 }
