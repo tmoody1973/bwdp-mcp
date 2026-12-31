@@ -1,0 +1,6 @@
+- id: gq-17
+  q: What topics, measures and places can you tell me about?
+  tool: list_catalog
+  args: {}
+  expect:
+    headlineIncludes: "21 topics, 91 measures, 73 places"
