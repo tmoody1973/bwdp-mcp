@@ -3,6 +3,7 @@ import { createMcpExpressApp } from "@modelcontextprotocol/express";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import cors from "cors";
+import type { Server } from "node:http";
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from "express";
 import { z } from "zod";
 import type { Dataset } from "../data/load.js";
@@ -14,8 +15,27 @@ const BODY_LIMIT_BYTES = 1024 * 1024;
 const WINDOW_MS = 60_000;
 const LIMIT_PER_MINUTE = 60;
 const MAX_TRACKED_KEYS = 10_000;
+const MAX_CLIENT_TEXT = 64;
+const HEADERS_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 30_000;
+const LOGGED_METHODS: ReadonlySet<string> = new Set(["GET", "POST", "DELETE", "OPTIONS", "HEAD"]);
+const ALLOWED_METHODS = "POST, OPTIONS"; // OPTIONS is answered by cors, before the route
 
-export function readConfig(env: NodeJS.ProcessEnv): { port: number; publicServerUrl: string | null } {
+/** Every client-supplied value bound for a log line: no new lines or terminal codes, and short. */
+export const logSafe = (value: string): string =>
+  value.replace(/[\x00-\x1f\x7f]/g, "?").slice(0, MAX_CLIENT_TEXT);
+
+/** Node answers 408 when headers or the whole request are late. It only checks every 30 s, so cuts come later. */
+export function hardenServer(server: Server): void {
+  server.headersTimeout = HEADERS_TIMEOUT_MS;
+  server.requestTimeout = REQUEST_TIMEOUT_MS;
+}
+
+type Config = { port: number; publicServerUrl: string | null; trustProxyHops: number };
+
+export function readConfig(env: NodeJS.ProcessEnv): Config {
+  const hopsText = env.TRUST_PROXY_HOPS || "0";
+  if (!/^[0-2]$/.test(hopsText)) throw new Error("TRUST_PROXY_HOPS must be a whole number from 0 to 2");
   const portText = env.PORT || String(DEFAULT_PORT);
   const port = Number(portText);
   if (!/^\d{1,5}$/.test(portText) || port > 65_535) throw new Error("PORT must be a whole number from 0 to 65535");
@@ -25,7 +45,7 @@ export function readConfig(env: NodeJS.ProcessEnv): { port: number; publicServer
     throw new Error("PUBLIC_SERVER_URL is required in production (for example https://bwdp.moodyco.dev/mcp)");
   if (publicServerUrl !== null && protocol !== "https:" && protocol !== "http:")
     throw new Error("PUBLIC_SERVER_URL must be an http: or https: address");
-  return { port, publicServerUrl };
+  return { port, publicServerUrl, trustProxyHops: Number(hopsText) };
 }
 
 // ponytail: in-memory fixed window, one process. Move to a shared store if this ever runs as more than one instance.
@@ -41,7 +61,8 @@ export function createRateLimiter(limit: number, now: () => number, maxKeys = MA
   return {
     size: () => windows.size,
     /** 0 when the request may go ahead, otherwise the seconds to wait. */
-    hit(key: string): number {
+    hit(clientKey: string): number {
+      const key = clientKey.slice(0, MAX_CLIENT_TEXT);
       const time = now();
       dropExpired(time);
       const current = windows.get(key);
@@ -83,7 +104,8 @@ const logRequest: RequestHandler = (req, res, next) => {
   const sentBefore = socket.bytesWritten;
   res.on("close", () => {
     const ms = Math.round(performance.now() - started);
-    console.error(`mcp ${req.method} ${describe(req.body)} ${res.statusCode} ${ms}ms ${socket.bytesWritten - sentBefore}B`);
+    const method = LOGGED_METHODS.has(req.method) ? req.method : "OTHER";
+    console.error(`mcp ${method} ${describe(req.body)} ${res.statusCode} ${ms}ms ${socket.bytesWritten - sentBefore}B`);
   });
   next();
 };
@@ -106,7 +128,7 @@ const failed: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   res.status(status).json(jsonRpcError(code, message));
 };
 
-const logSdkError = (error: Error) => console.error(`MCP: ${error.message.slice(0, 200)}`);
+const logSdkError = (error: Error) => console.error(`MCP: ${logSafe(error.message)}`);
 
 /** The SDK's app does the JSON parsing. No Host or Origin check in S1: the data is public and read-only. */
 function mcpRoute(ds: Dataset): Express {
@@ -115,18 +137,27 @@ function mcpRoute(ds: Dataset): Express {
   const node = toNodeHandler(handler, { ...options, onerror: logSdkError });
   const app = createMcpExpressApp({ host: "0.0.0.0", jsonLimit: "1mb" });
   app.disable("x-powered-by");
-  // Returning the promise lets Express send a rejection to the error handler.
-  app.all("/mcp", (req, res) => node(req, res, req.body));
+  app.all("/mcp", (req, res) => {
+    if (req.method !== "POST")
+      return void res.status(405).set("Allow", ALLOWED_METHODS).json(jsonRpcError(-32000, "Method not allowed."));
+    // The SDK would run up to 100 calls from one array, and the rate limit counts requests.
+    if (Array.isArray(req.body)) return void res.status(400).json(jsonRpcError(-32600, "Invalid request"));
+    // Returning the promise lets Express send a rejection to the error handler.
+    return node(req, res, req.body);
+  });
   return app;
 }
 
-export function createHttpApp(ds: Dataset, opts: { limitPerMinute?: number; now?: () => number } = {}): Express {
-  const { limitPerMinute = LIMIT_PER_MINUTE, now = () => performance.now() } = opts;
+type AppOptions = { limitPerMinute?: number; now?: () => number; trustProxyHops?: number };
+
+export function createHttpApp(ds: Dataset, opts: AppOptions = {}): Express {
+  const { limitPerMinute = LIMIT_PER_MINUTE, now = () => performance.now(), trustProxyHops = 0 } = opts;
   const app = express();
   app.disable("x-powered-by");
   app.enable("strict routing");
   app.enable("case sensitive routing");
-  app.set("trust proxy", 1); // one proxy (Coolify's) sits in front
+  // 0 keys the limit on the socket address: X-Forwarded-For is the caller's text unless a proxy adds to it.
+  app.set("trust proxy", trustProxyHops);
   const openCors = cors({ origin: "*", allowedHeaders: ["*"], exposedHeaders: ["Mcp-Session-Id"] });
   const health = { ok: true, buildId: ds.build.buildId, siteBuilt: ds.build.siteBuilt, tools: TOOLS.length };
   app.get("/healthz", openCors, (_req, res) => void res.json(health));

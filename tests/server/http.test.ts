@@ -1,6 +1,7 @@
-import { request } from "node:http";
+import { createServer, request } from "node:http";
 import { afterEach, expect, test, vi } from "vitest";
-import { createHttpApp, createRateLimiter, readConfig } from "../../src/server/http.js";
+import { listCatalog } from "../../src/server/tools/list-catalog.js";
+import { createHttpApp, createRateLimiter, hardenServer, logSafe, readConfig } from "../../src/server/http.js";
 import { ds } from "../helpers/ds.js";
 import { listen, startTestServer } from "../helpers/http.js";
 
@@ -27,12 +28,18 @@ test("production refuses to start without a public URL", () => {
     .toThrow("PUBLIC_SERVER_URL is required in production");
   expect(readConfig({ NODE_ENV: "production", PUBLIC_SERVER_URL: "https://bwdp.moodyco.dev/mcp" }).publicServerUrl)
     .toBe("https://bwdp.moodyco.dev/mcp");
-  expect(readConfig({})).toEqual({ port: 3001, publicServerUrl: null });
+  expect(readConfig({})).toEqual({ port: 3001, publicServerUrl: null, trustProxyHops: 0 });
   expect(readConfig({ PORT: "0" }).port).toBe(0);
+  expect(readConfig({ TRUST_PROXY_HOPS: "2" }).trustProxyHops).toBe(2);
 });
 
 test.each(["abc", "-1", "65536", "3001.5", "0x10", " "])("PORT %j stops start-up", (PORT) => {
   expect(() => readConfig({ PORT })).toThrow("PORT must be a whole number from 0 to 65535");
+});
+
+test.each(["3", "-1", "1.5", "true", " "])("TRUST_PROXY_HOPS %j stops start-up without echoing it", (value) => {
+  expect(() => readConfig({ TRUST_PROXY_HOPS: value }))
+    .toThrow(new Error("TRUST_PROXY_HOPS must be a whole number from 0 to 2"));
 });
 
 test("a PUBLIC_SERVER_URL that is not a web address stops start-up", () => {
@@ -72,9 +79,17 @@ test("the default limit is 60 a minute, and unreadable bodies count", async () =
   expect((await post(s.url)).status).toBe(429);
 });
 
-test("only the proxy's own X-Forwarded-For entry picks the key", async () => {
+test("by default a forged X-Forwarded-For does not change the key", async () => {
   quiet();
-  const s = await start({ limitPerMinute: 1, now: () => 0 });
+  const s = await start({ now: () => 0 });
+  const from = (i: number) => post(s.url, PING, { "x-forwarded-for": `10.0.${i}.1` });
+  for (let i = 0; i < 60; i++) expect((await from(i)).status).toBe(200);
+  expect((await from(60)).status).toBe(429);
+});
+
+test("with one trusted proxy, only its own X-Forwarded-For entry picks the key", async () => {
+  quiet();
+  const s = await start({ limitPerMinute: 1, now: () => 0, trustProxyHops: 1 });
   const from = (value: string) => post(s.url, PING, { "x-forwarded-for": value });
   expect((await from("10.0.0.1")).status).toBe(200);
   expect((await from("6.6.6.6, 10.0.0.1")).status).toBe(429);
@@ -95,7 +110,6 @@ test("the limiter never tracks more keys than its cap, and forgets old ones", ()
 test.each([
   ["GET", "/", 404], ["GET", "/mcp/x", 404], ["GET", "/mcp/", 404], ["GET", "/MCP", 404],
   ["POST", "/healthz", 404], ["OPTIONS", "/nope", 404],
-  ["GET", "/mcp", 405], ["DELETE", "/mcp", 405], ["PUT", "/mcp", 405],
 ])("%s %s answers %i with no banner or detail", async (method, path, status) => {
   quiet();
   const s = await start();
@@ -103,6 +117,84 @@ test.each([
   expect(r.status).toBe(status);
   expect(r.headers.get("x-powered-by")).toBeNull();
   expect(await r.text()).not.toMatch(/express|<html|node_modules|\/Users\//i);
+});
+
+test.each(["GET", "DELETE", "PUT", "PATCH", "HEAD", "TRACE", "PROPFIND"])("%s /mcp is 405 with Allow", async (method) => {
+  quiet();
+  const s = await start();
+  const res = await new Promise<{ status?: number; allow?: string }>((resolve, reject) => {
+    request(s.url + "/mcp", { method }, (r) => {
+      r.resume();
+      resolve({ status: r.statusCode, allow: r.headers.allow });
+    }).on("error", reject).end();
+  });
+  expect(res).toEqual({ status: 405, allow: "POST, OPTIONS" });
+});
+
+const listCall = (id: number) =>
+  ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "list_catalog", arguments: {} } });
+
+test.each([
+  "application/json", "application/json;", "application/json; x", "application/json;;a",
+  "APPLICATION/JSON", "text/plain",
+])("a batch typed %j is refused and no tool runs", async (type) => {
+  quiet();
+  const run = vi.spyOn(listCatalog, "run");
+  const s = await start();
+  const r = await post(s.url, JSON.stringify([listCall(1), listCall(2)]), { "content-type": type });
+  expect(r.status).toBe(type === "text/plain" ? 415 : 400);
+  if (type !== "text/plain") {
+    expect(await r.json()).toEqual({ jsonrpc: "2.0", error: { code: -32600, message: "Invalid request" }, id: null });
+  }
+  expect(run).not.toHaveBeenCalled();
+  expect((await post(s.url, JSON.stringify(listCall(3)))).status).toBe(200);
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+test("a refused batch still counts against the limit", async () => {
+  quiet();
+  const s = await start({ limitPerMinute: 1, now: () => 0 });
+  expect((await post(s.url, "[]")).status).toBe(400);
+  expect((await post(s.url)).status).toBe(429);
+});
+
+test("control characters and length are removed from logged values", () => {
+  expect(logSafe("a\nb\u001b[31m\u0000\u007f")).not.toMatch(/[\x00-\x1f\x7f]/);
+  expect(logSafe("x".repeat(500))).toHaveLength(64);
+});
+
+test("a client cannot forge or colour a log line", async () => {
+  const log = quiet();
+  const s = await start();
+  const version = "2099-01-01\nmcp FORGED 200\u001b[31m";
+  await (await post(s.url, JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: {
+    "io.modelcontextprotocol/protocolVersion": version,
+    "io.modelcontextprotocol/clientInfo": { name: "t", version: "1" },
+    "io.modelcontextprotocol/clientCapabilities": {},
+  } } }), { "mcp-protocol-version": "2099-01-01", "mcp-method": "tools/list" })).text();
+  await vi.waitFor(() => expect(String(log.mock.calls)).toContain("mcp POST"));
+  expect(log.mock.calls.length).toBeGreaterThan(1);
+  for (const call of log.mock.calls) expect(call.join(" ")).not.toMatch(/[\x00-\x1f\x7f]/);
+});
+
+test("the request log names only known HTTP methods", async () => {
+  const log = quiet();
+  const s = await start();
+  await (await fetch(s.url + "/mcp", { method: "PUT" })).text();
+  await vi.waitFor(() => expect(String(log.mock.calls)).toContain("mcp OTHER - - 405"));
+});
+
+test("the limiter keeps only the first 64 characters of a key", () => {
+  const limiter = createRateLimiter(1, () => 0);
+  limiter.hit("k".repeat(64) + "a");
+  expect(limiter.hit("k".repeat(64) + "b")).toBeGreaterThan(0);
+  expect(limiter.size()).toBe(1);
+});
+
+test("headers must arrive well before the whole request", () => {
+  const server = createServer();
+  hardenServer(server);
+  expect([server.headersTimeout, server.requestTimeout]).toEqual([10_000, 30_000]);
 });
 
 test("CORS answers a preflight without credentials", async () => {

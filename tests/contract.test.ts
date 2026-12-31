@@ -1,9 +1,11 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { Client, StreamableHTTPClientTransport, type CallToolResult } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import { z } from "zod";
 import type { Envelope } from "../src/core/types.js";
+import { PROMPTS } from "../src/server/prompts.js";
+import { RESOURCE_TEMPLATES, STATIC_RESOURCES } from "../src/server/resources.js";
 import { TOOLS } from "../src/server/tools/index.js";
 import { startTestServer } from "./helpers/http.js";
 
@@ -75,9 +77,13 @@ test("bad arguments come back as a tool error, not a crash", async () => {
 });
 
 test("5 prompts, 3 resources, 4 templates; an unknown resource is an error", async () => {
-  expect((await client.listPrompts()).prompts).toHaveLength(5);
-  expect((await client.listResources()).resources).toHaveLength(3);
-  expect((await client.listResourceTemplates()).resourceTemplates).toHaveLength(4);
+  const { prompts } = await client.listPrompts();
+  const { resources } = await client.listResources();
+  const { resourceTemplates } = await client.listResourceTemplates();
+  expect([prompts.length, resources.length, resourceTemplates.length]).toEqual([5, 3, 4]);
+  expect(prompts.map((p) => p.name)).toEqual(PROMPTS.map((p) => p.name));
+  expect(resources.map((r) => r.uri)).toEqual([...STATIC_RESOURCES]);
+  expect(resourceTemplates.map((t) => t.uriTemplate)).toEqual([...RESOURCE_TEMPLATES]);
   await expect(client.readResource({ uri: "bwdp://places/999" })).rejects.toThrow("Resource not found");
 });
 
@@ -113,8 +119,13 @@ test("stdio stdout carries only protocol frames, and end of input stops the serv
 }, 30_000);
 
 /** Run the entry point, without pnpm in between, so signals and exit codes are its own. */
-const entry = (env: Record<string, string>, ...args: string[]) =>
-  spawn(process.execPath, ["--import", "tsx", "src/main.ts", ...args], { env: { ...process.env, ...env } });
+const children: ChildProcess[] = [];
+afterEach(() => children.splice(0).forEach((child) => child.kill("SIGKILL"))); // a failed test leaves no server behind
+const entry = (env: Record<string, string>, ...args: string[]) => {
+  const child = spawn(process.execPath, ["--import", "tsx", "src/main.ts", ...args], { env: { ...process.env, ...env } });
+  children.push(child);
+  return child;
+};
 
 test.each(["SIGINT", "SIGTERM"] as const)("the HTTP server stops cleanly on %s", async (signal) => {
   const child = entry({ PORT: "0" });
@@ -125,6 +136,14 @@ test.each(["SIGINT", "SIGTERM"] as const)("the HTTP server stops cleanly on %s",
   });
   expect(await new Promise((done) => child.on("close", done))).toBe(0);
 }, 30_000);
+
+test("a bad TRUST_PROXY_HOPS exits 1 without echoing it", async () => {
+  const child = entry({ PORT: "0", TRUST_PROXY_HOPS: "yes-please" });
+  let err = "";
+  child.stderr.on("data", (chunk: Buffer) => { err += chunk.toString(); });
+  expect(await new Promise((done) => child.on("close", done))).toBe(1);
+  expect(err.trim()).toBe("TRUST_PROXY_HOPS must be a whole number from 0 to 2");
+}, 10_000);
 
 test("a bad setting exits 1 with a message and no stack", async () => {
   const child = entry({ NODE_ENV: "production", PUBLIC_SERVER_URL: "" });

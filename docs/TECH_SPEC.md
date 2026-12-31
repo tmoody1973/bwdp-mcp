@@ -402,7 +402,7 @@ const mcp = createMcpExpressApp({ host: "0.0.0.0", jsonLimit: "1mb" });
 mcp.all("/mcp", (req, res) => node(req, res, req.body));
 
 const app = express();                 // outer app, so the limit runs before the body is read
-app.set("trust proxy", 1);             // one proxy (Coolify's) sits in front
+app.set("trust proxy", trustProxyHops); // TRUST_PROXY_HOPS, default 0
 app.get("/healthz", openCors, health); // { ok, buildId, siteBuilt, tools }
 app.all("/mcp", openCors, logRequest, rateLimit, mcp);
 app.use(notFound);                     // plain 404
@@ -413,14 +413,23 @@ serveStdio(() => createServer(ds));    // --stdio
 createHttpApp(ds).listen(port, "0.0.0.0");
 ```
 
-- **Routes.** `/mcp` (POST; other methods 405; OPTIONS is the CORS preflight) and `/healthz` (GET). Anything else is 404.
+- **Routes.** `/mcp` (POST; other methods 405 with `Allow`; OPTIONS is the CORS preflight) and `/healthz` (GET). Anything else is 404. A JSON-RPC batch (array body) is refused with 400: one request is one call, so the rate limit means what it says.
 - **CORS.** `origin: "*"`, `allowedHeaders: ["*"]`, `exposedHeaders: ["Mcp-Session-Id"]`, never credentials.
 - **Host and Origin.** Not validated in S1: the data is public and read-only, and the SDK warns on stderr.
 - **Bodies.** 1 MB at most.
+- **Proxy trust.** The rate limit keys on the socket address unless `TRUST_PROXY_HOPS` (0 to 2, default 0) says how many proxies in front append to `X-Forwarded-For`.
 - **Settings.** `PORT` (default 3001). `PUBLIC_SERVER_URL` must be an `https:` address when `NODE_ENV=production`, or start-up stops.
 - **Stopping.** SIGINT or SIGTERM stops accepting, gives in-flight requests 5 seconds, then exits.
 - **Rate limit and log.** See section 12. The log line per `/mcp` request holds method, tool name, status, milliseconds and bytes sent, never arguments.
 - **stdio launch.** `pnpm -s start -- --stdio`; without `-s`, pnpm's banner breaks the protocol.
+
+**Deferred to S2 (must be done before the server is reachable from the internet)**
+
+- Host and Origin validation (`allowedHosts`).
+- A decision on CORS `*`.
+- The container port is not published; only the proxy reaches it.
+- `PUBLIC_SERVER_URL` is set in Coolify.
+- `TRUST_PROXY_HOPS=1` is set in Coolify.
 
 ### 7.2 Server identity and instructions
 
@@ -966,6 +975,14 @@ Also useful: a deny rule for edits to `data/bwdp.json` (regenerate only), and `/
 **S1.** 13 tools (`list_catalog`, `get_measure`, `compare_counties`, `explain_change`, `calculate_gap`, `get_topic_brief`, `find_help`, `find_business_support`, `search_sources`, `get_source`, `get_data_status`, `search_library`, `search_clinical_trials`) appear in MCP Inspector with titles, schemas, and annotations. Each returns text and structuredContent. `get_measure`, `compare_counties`, `explain_change`, and `calculate_gap` pass their golden cases. The five demo questions pass as tests, the golden-question suite is at 95% or better, and the PRD Case 7 text check passes. Prompts, resources, `/healthz`, and the rate limit are in place. Works in Claude Code over stdio.
 
 **S2.** `https://bwdp.moodyco.dev/mcp` is live through Coolify with `/healthz` green from an external check. A claude.ai custom connector runs the five demo moments. Deploy is gated on tests and rollback has been tried once. The nightly site-changed check runs. `ui.domain` computed for Claude. README with install commands for Claude Desktop, claude.ai, Claude Code, and ChatGPT.
+
+Before the server is reachable from the internet (section 7.1):
+
+- Host and Origin validation (`allowedHosts`).
+- A decision on CORS `*`.
+- The container port is not published; only the proxy reaches it.
+- `PUBLIC_SERVER_URL` is set in Coolify.
+- `TRUST_PROXY_HOPS=1` is set in Coolify.
 
 **S3.** 5 views render in Claude Desktop, the basic host (360 px and 1280 px, no console or CSP errors), and claude.ai. Playwright matrix passes in light and dark. App tools `set_place` and `set_measure` work on claude.ai. Every view stays under the bundle budget with an empty CSP.
 
