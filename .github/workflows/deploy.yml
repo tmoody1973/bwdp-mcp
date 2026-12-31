@@ -38,16 +38,22 @@ jobs:
         run: |
           TIP=$(gh api "repos/$REPO/commits/main" --jq .sha)
           echo "tip=$TIP" >> "$GITHUB_OUTPUT"
-          if [ -n "$TESTED" ] && [ "$TESTED" != "$TIP" ]; then
-            echo "::notice::main has moved on from $TESTED; the newer commit's own check will deploy it."
-            echo "go=no" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # Coolify builds whatever is at the tip, so the tip itself must have a passing check. Hand runs too.
-          PASSED=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$TIP&event=push&status=success" --jq .total_count)
-          if [ "$PASSED" -lt 1 ]; then
-            echo "::error::The check has not passed on $TIP, the commit at the tip of main. Not deploying."
-            exit 1
+          # Coolify builds whatever is at the tip, so the tip itself must have a passing check.
+          if [ -n "$TESTED" ]; then
+            # Started by a check that passed on $TESTED (the job's `if` requires that).
+            # Do not ask the runs list here: it can lag the event by a few seconds and say "none".
+            if [ "$TESTED" != "$TIP" ]; then
+              echo "::notice::main has moved on from $TESTED; the newer commit's own check will deploy it."
+              echo "go=no" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          else
+            # Started by hand: nothing vouches for the tip, so look its check up.
+            PASSED=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$TIP&event=push&status=success" --jq .total_count)
+            if [ "$PASSED" -lt 1 ]; then
+              echo "::error::The check has not passed on $TIP, the commit at the tip of main. Not deploying."
+              exit 1
+            fi
           fi
           echo "go=yes" >> "$GITHUB_OUTPUT"
 
