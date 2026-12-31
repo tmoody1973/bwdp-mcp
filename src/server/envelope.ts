@@ -72,9 +72,12 @@ export const echo = (input: string): string => JSON.stringify(input.slice(0, MAX
 const OTHER_LINKS = " Link shown for the first of these figures; "
   + "each place's own link is in the structured data (structuredContent.values).";
 
-/** The name is part of the key: published rows of one source and period name different tables in it. */
-const sourceKey = ({ source }: EnvelopeValue): string =>
-  JSON.stringify([source.id, source.name, source.table, source.period]);
+/**
+ * Values share a number only if their links can differ by place alone. The name is in the key because published
+ * rows of one source and period name different tables in it; "us" because the nation is another geography.
+ */
+const sourceKey = ({ source, group }: EnvelopeValue): string =>
+  JSON.stringify([source.id, source.name, source.table, source.period, group === "us"]);
 
 /** One entry per distinct source, in first-appearance order. The table and the lines both number from this. */
 function numberSources(values: EnvelopeValue[]) {

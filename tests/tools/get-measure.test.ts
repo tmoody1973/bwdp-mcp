@@ -187,3 +187,12 @@ test("echoed input is bounded", async () => {
     expect((await run(input)).text.length).toBeLessThan(300);
   }
 });
+
+test("the nationwide figure has its own source line and national link", async () => {
+  const o = await run({ measures: ["own"], places: ["state"], groups: ["black", "us"] });
+  const lines = o.text.split("\n").filter((line) => line.includes("Source: "));
+  expect(lines).toEqual([expect.stringContaining("040XX00US55"), expect.stringContaining("010XX00US")]);
+  expect(o.text).toContain("|44.0%|0.3%|15,641,707|ok|2020-2024|[2]|");
+  expect(lines[1]).toMatch(/^\[2\] Source: /);
+  expect(o.text).not.toContain("Link shown for the first");
+});
