@@ -31,3 +31,22 @@ describe("fetch ban", () => {
     expect(await lint(bare, filePath)).toHaveLength(0);
   });
 });
+
+describe("view bans", () => {
+  it.each([
+    "export const x = (n: Element) => { n.innerHTML = \"<b>\"; };",
+    "export const x = (n: Element) => n.outerHTML;",
+    "export const x = (n: Element) => n.insertAdjacentHTML(\"beforeend\", \"<b>\");",
+    "export const x = () => document.write(\"<b>\");",
+    "export const x = () => new XMLHttpRequest();",
+    "export const x = () => new WebSocket(\"wss://example.com\");",
+    "export const x = () => new EventSource(\"https://example.com\");",
+    "export const x = () => navigator.sendBeacon(\"https://example.com\");",
+  ])("errors in src/views: %s", async (code) => {
+    expect((await lint(code, "src/views/a.ts")).map((m) => m.severity)).toEqual([2]);
+  });
+
+  it("leaves the server's code alone", async () => {
+    expect(await lint("export const x = (n: { innerHTML: string }) => n.innerHTML;", "src/a.ts")).toHaveLength(0);
+  });
+});
