@@ -6,8 +6,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  # Lets the nightly site-check start the check on the pull request it opens.
-  workflow_dispatch:
 
 permissions:
   contents: read
