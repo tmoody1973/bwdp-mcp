@@ -131,7 +131,9 @@ export const GROUP_LABELS: Record<Group, string> = {
   asian: "Asian residents", white: "White residents", us: "Black residents nationwide",
 };
 
-const RELIABILITY = { ok: "ok", care: "use with caution", low: "not published" } as const;
+const RELIABILITY = {
+  ok: "ok", care: "use with caution", low: "not published", unflagged: "no flag given by the site",
+} as const;
 
 export const formatMargin = (margin: number | null, unit: Unit): string =>
   margin === null ? "not published" : formatValue(margin, unit);

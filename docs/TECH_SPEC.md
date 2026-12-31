@@ -466,7 +466,7 @@ type Group = "black" | "prior" | "all" | "hispanic" | "asian" | "white" | "us";
 type EnvelopeValue = {
   placeId: string; placeName: string; measureId: string; measureTitle: string; group: Group;
   value: number | null; unit: Unit; display: string;
-  margin: number | null; reliability: "ok" | "care" | "low"; base: number | null;
+  margin: number | null; reliability: "ok" | "care" | "low" | "unflagged"; base: number | null;
   source: { id: string; name: string; url: string; table?: string; period: string;
             lastIngested: string; ingestKind: "site-copy" | "connector" };
 };

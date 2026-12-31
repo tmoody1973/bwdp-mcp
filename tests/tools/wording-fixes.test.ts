@@ -21,7 +21,7 @@ describe("the caution flag sits only on the figure the site flags", () => {
       for (const place of ds.bwdp.places) {
         const values = valuesFor(ds, place, m);
         flagged += values.filter((v) => v.reliability === "care").length;
-        expect(values.filter((v) => v.group !== "black" && v.reliability !== "ok")).toEqual([]);
+        expect(values.filter((v) => v.group !== "black" && v.reliability !== "unflagged")).toEqual([]);
       }
     }
     expect(flagged).toBe(ds.bwdp.published.filter((r) => r.q === "care").length);
@@ -94,12 +94,12 @@ describe("a place already on the better side is not told it has a target and a g
     expect(o.envelope.caveats).toContain(UNTESTED);
   });
 
-  test("lower is better, and a denial row says its margin is missing", async () => {
+  test("lower is better; Dane denial is ahead of the state and behind White residents, so the behind row leads", async () => {
     const o = await call("calculate_gap", { measure: "denial", place: "Dane" });
-    expect(o.envelope.headline).toContain('is 25.4%, 11.4 points lower than the comparison figure "Black residents statewide"');
-    expect(o.envelope.headline).toContain("Lower is better for this measure");
-    expect(o.envelope.headline).toContain(UNTESTED);
-    expect(o.envelope.headline).not.toMatch(/target|Gap/);
+    expect(o.envelope.headline).toContain('is 25.4%; the comparison figure "White residents in Dane County" is 10.4%');
+    expect(o.envelope.headline).not.toContain("on the better side");
+    expect(o.envelope.headline).not.toContain("target");
+    expect(o.text).toContain("| Black residents statewide | 36.8% | not published | Ahead by 11.4 points |");
     expect(o.envelope.caveats).toContain("No people estimate is given: the base counts loan applications, not people.");
     expect(o.envelope.caveats).toContain(UNTESTED);
   });
@@ -174,4 +174,50 @@ test("compare_counties writes 1,000 the same way everywhere", async () => {
   const o = await call("compare_counties", { measure: "own", limit: 72 });
   expect(o.text).not.toContain("fewer than 1000");
   expect(o.envelope.rankings!.some((r) => r.excludedReason === "fewer than 1,000 Black residents")).toBe(true);
+});
+
+describe("a gap headline never hides a row that is behind (MOO-1019)", () => {
+  test("Ozaukee homeownership: ahead of one figure, behind others, so the headline names a behind row", async () => {
+    const { text } = await call("calculate_gap", { measure: "own", place: "Ozaukee" });
+    const headline = text.split("\n")[0]!;
+    expect(headline).not.toContain("on the better side");
+    expect(headline).toContain('the comparison figure "');
+    expect(headline).not.toContain("the target");
+  });
+
+  test("every measure and place: no 'better side' headline while a row is behind", async () => {
+    let mixed = 0;
+    for (const m of allMeasures(ds).filter((x) => x.kind === "place")) {
+      for (const place of ds.bwdp.places) {
+        const out = await call("calculate_gap", { measure: m.id, place: place.id });
+        if (out.isError) continue;
+        const targets = (out.envelope as { targets?: { alreadyThere: boolean; estimateDisplay: string }[] }).targets ?? [];
+        const behind = targets.some((t) => !t.alreadyThere && !t.estimateDisplay.startsWith("Ahead"));
+        const ahead = targets.some((t) => t.estimateDisplay.startsWith("Ahead"));
+        if (!(behind && ahead)) continue;
+        mixed++;
+        expect(out.text.split("\n")[0], `${m.id} ${place.name}`).not.toContain("on the better side");
+      }
+    }
+    expect(mixed).toBeGreaterThan(0);
+  });
+});
+
+describe("no 'ok' where the site gave no flag (MOO-1019)", () => {
+  test("a published row: only the current Black figure has a reliability the site stored", async () => {
+    const out = await call("get_measure", { measures: [READING], places: ["Brown"] });
+    const rows = out.text.split("\n").filter((l) => l.startsWith("|Brown County|"));
+    expect(rows.find((l) => l.includes("|Black residents|"))).toContain("|use with caution|");
+    for (const row of rows.filter((l) => !l.includes("|Black residents|"))) {
+      expect(row).toContain("|no flag given by the site|");
+      expect(row).not.toContain("|ok|");
+    }
+    const values = (out.envelope as { values: { group: string; reliability: string }[] }).values;
+    expect(values.filter((v) => v.group !== "black").every((v) => v.reliability === "unflagged")).toBe(true);
+  });
+
+  test("Census measures keep the flag the site stores for each group", async () => {
+    const out = await call("get_measure", { measures: ["own"], places: ["state"] });
+    expect(out.text).not.toContain("no flag given by the site");
+  });
 });

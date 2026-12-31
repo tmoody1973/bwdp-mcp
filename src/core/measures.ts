@@ -105,8 +105,8 @@ function publishedValues(ds: Dataset, place: Place, m: MeasureRef, groups: Group
     if (value === null) return [];
     const period = group === "prior" ? row.pyear : row.year;
     return [toValue(place, m, group, {
-      // The site flags the current Black figure only; every other column is its plain "ok".
-      value, margin: null, reliability: group === "black" ? row.q : "ok", base: null,
+      // The site stores one flag per row, for the current Black figure; it gives none for the other columns.
+      value, margin: null, reliability: group === "black" ? row.q : "unflagged", base: null,
       source: { id: row.sourceId, ...trackedSource(ds, row.sourceId), name: row.src, url: row.u, period },
     })];
   });

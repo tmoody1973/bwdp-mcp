@@ -47,9 +47,13 @@ function aheadHeadline(m: MeasureRef, place: Place, current: EnvelopeValue, row:
     + untested;
 }
 
+/** One word for the other figure, in the headline and the table head alike. */
+const comparisonWord = (rows: GapRow[]): string => (rows.some((row) => row.ahead) ? "comparison figure" : "target");
+
 function headlineFor(ds: Dataset, m: MeasureRef, place: Place, { current, rows }: Gap): string {
   if (!current || rows.length === 0) return emptyHeadline(m, place, current);
-  const first = rows.find((row) => !row.entry.alreadyThere);
+  // A row that is behind leads: "on the better side" is said only when no row is behind.
+  const first = rows.find((row) => !row.entry.alreadyThere && !row.ahead) ?? rows.find((row) => !row.entry.alreadyThere);
   if (!first) {
     const flagged = [current, ...rows.map((row) => row.target)].some((v) => v.reliability === "care");
     return `Black residents in ${place.name} are already at or past every comparison figure shown for ${m.title}.`
@@ -58,12 +62,13 @@ function headlineFor(ds: Dataset, m: MeasureRef, place: Place, { current, rows }
   const { entry, target } = first;
   if (first.ahead) return aheadHeadline(m, place, current, first);
   const goal = ds.measureById.get(m.id)?.goal;
+  const word = comparisonWord(rows);
   if (entry.estimate !== null && goal) {
     return `${place.name}: ${entry.estimateDisplay} ${goal} would bring the Black rate (${current.display}) `
-      + `to the target "${entry.label}" (${entry.display}, margin of error ${marginText(target)}).`;
+      + `to the ${word} "${entry.label}" (${entry.display}, margin of error ${marginText(target)}).`;
   }
   return `${m.title} for Black residents in ${place.name} is ${current.display}${caution(current)}; `
-    + `the target "${entry.label}" is ${entry.display} (margin of error ${marginText(target)}`
+    + `the ${word} "${entry.label}" is ${entry.display} (margin of error ${marginText(target)}`
     + `${target.reliability === "care" ? ", use with caution" : ""}). ${entry.estimateDisplay}.`;
 }
 
