@@ -16,14 +16,15 @@ const WINDOW_MS = 60_000;
 const LIMIT_PER_MINUTE = 60;
 const MAX_TRACKED_KEYS = 10_000;
 const MAX_CLIENT_TEXT = 64;
+const MAX_ERROR_TEXT = 200;
 const HEADERS_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const LOGGED_METHODS: ReadonlySet<string> = new Set(["GET", "POST", "DELETE", "OPTIONS", "HEAD"]);
 const ALLOWED_METHODS = "POST, OPTIONS"; // OPTIONS is answered by cors, before the route
 
-/** Every client-supplied value bound for a log line: no new lines or terminal codes, and short. */
-export const logSafe = (value: string): string =>
-  value.replace(/[\x00-\x1f\x7f]/g, "?").slice(0, MAX_CLIENT_TEXT);
+/** Text bound for a log line: no new lines or terminal codes, and short (client values: the default). */
+export const logSafe = (value: string, max = MAX_CLIENT_TEXT): string =>
+  value.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, "?").slice(0, max);
 
 /** Node answers 408 when headers or the whole request are late. It only checks every 30 s, so cuts come later. */
 export function hardenServer(server: Server): void {
@@ -88,14 +89,18 @@ function rateLimit(limit: number, now: () => number): RequestHandler {
 }
 
 const RpcBody = z.object({ method: z.string(), params: z.object({ name: z.unknown() }).partial().optional() });
+const RPC_METHODS: ReadonlySet<string> = new Set(["initialize", "ping", "tools/list", "tools/call", "prompts/list",
+  "prompts/get", "resources/list", "resources/read", "resources/templates/list"]);
 const TOOL_NAMES: ReadonlySet<unknown> = new Set(TOOLS.map((tool) => tool.name));
 
 /** Only fixed words reach the log: the body is the caller's text, and arguments are never written. */
 function describe(body: unknown): string {
   const rpc = RpcBody.safeParse(body).data;
-  if (!rpc || !/^[a-zA-Z_/]{1,40}$/.test(rpc.method)) return "- -";
+  if (!rpc) return "- -";
+  const known = rpc.method.startsWith("notifications/") ? "notifications" : rpc.method;
+  const method = known === "notifications" || RPC_METHODS.has(known) ? known : "OTHER";
   const name = rpc.method === "tools/call" && TOOL_NAMES.has(rpc.params?.name) ? String(rpc.params?.name) : "-";
-  return `${rpc.method} ${name}`;
+  return `${method} ${name}`;
 }
 
 const logRequest: RequestHandler = (req, res, next) => {
@@ -128,7 +133,7 @@ const failed: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   res.status(status).json(jsonRpcError(code, message));
 };
 
-const logSdkError = (error: Error) => console.error(`MCP: ${logSafe(error.message)}`);
+const logSdkError = (error: Error) => console.error(`MCP: ${logSafe(error.message, MAX_ERROR_TEXT)}`);
 
 /** The SDK's app does the JSON parsing. No Host or Origin check in S1: the data is public and read-only. */
 function mcpRoute(ds: Dataset): Express {
@@ -140,10 +145,14 @@ function mcpRoute(ds: Dataset): Express {
   app.all("/mcp", (req, res) => {
     if (req.method !== "POST")
       return void res.status(405).set("Allow", ALLOWED_METHODS).json(jsonRpcError(-32000, "Method not allowed."));
+    // One parser, ours. A body it skipped would be read again by the SDK, which is more lenient about headers.
+    const body: unknown = req.body;
+    if (body === undefined) return void res.status(415).json(jsonRpcError(-32000, "Unsupported request body"));
     // The SDK would run up to 100 calls from one array, and the rate limit counts requests.
-    if (Array.isArray(req.body)) return void res.status(400).json(jsonRpcError(-32600, "Invalid request"));
+    if (typeof body !== "object" || body === null || Array.isArray(body))
+      return void res.status(400).json(jsonRpcError(-32600, "Invalid request"));
     // Returning the promise lets Express send a rejection to the error handler.
-    return node(req, res, req.body);
+    return node(req, res, body);
   });
   return app;
 }

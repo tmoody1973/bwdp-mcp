@@ -21,7 +21,7 @@ function fail(error: unknown): never {
 }
 
 function runStdio(ds: Dataset): void {
-  const handle = serveStdio(() => createServer(ds), { onerror: (error) => console.error(`stdio: ${logSafe(error.message)}`) });
+  const handle = serveStdio(() => createServer(ds), { onerror: (error) => console.error(`stdio: ${logSafe(error.message, 200)}`) });
   onStop(() => void handle.close().then(() => process.exit(0), fail));
 }
 

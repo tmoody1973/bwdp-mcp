@@ -93,9 +93,12 @@ test("instructions carry the unofficial line", () => {
 
 test("stdio works through the client", async () => {
   const c = new Client({ name: "t", version: "1" });
-  await c.connect(new StdioClientTransport({ command: "pnpm", args: ["-s", "start", "--", "--stdio"] }));
-  expect(textOf(await call(c))).toContain("27.3%");
-  await c.close();
+  try {
+    await c.connect(new StdioClientTransport({ command: "pnpm", args: ["-s", "start", "--", "--stdio"] }));
+    expect(textOf(await call(c))).toContain("27.3%");
+  } finally {
+    await c.close();
+  }
 }, 30_000);
 
 const Frame = z.object({ jsonrpc: z.literal("2.0"), id: z.number(), result: z.looseObject({}) });
@@ -103,6 +106,7 @@ const frame = (message: object) => JSON.stringify({ jsonrpc: "2.0", ...message }
 
 test("stdio stdout carries only protocol frames, and end of input stops the server", async () => {
   const child = spawn("pnpm", ["-s", "start", "--", "--stdio"]);
+  children.push(child);
   let out = "";
   child.stdout.on("data", (chunk: Buffer) => {
     out += chunk.toString();
@@ -120,7 +124,10 @@ test("stdio stdout carries only protocol frames, and end of input stops the serv
 
 /** Run the entry point, without pnpm in between, so signals and exit codes are its own. */
 const children: ChildProcess[] = [];
-afterEach(() => children.splice(0).forEach((child) => child.kill("SIGKILL"))); // a failed test leaves no server behind
+afterEach(() => children.splice(0).forEach((child) => {
+  child.stdin?.end(); // under pnpm the server is a grandchild, and end of input is what stops it
+  child.kill("SIGKILL");
+})); // a failed test leaves no server behind
 const entry = (env: Record<string, string>, ...args: string[]) => {
   const child = spawn(process.execPath, ["--import", "tsx", "src/main.ts", ...args], { env: { ...process.env, ...env } });
   children.push(child);

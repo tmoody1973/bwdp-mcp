@@ -1,4 +1,6 @@
 import { createServer, request } from "node:http";
+import { connect } from "node:net";
+import { gzipSync } from "node:zlib";
 import { afterEach, expect, test, vi } from "vitest";
 import { listCatalog } from "../../src/server/tools/list-catalog.js";
 import { createHttpApp, createRateLimiter, hardenServer, logSafe, readConfig } from "../../src/server/http.js";
@@ -160,7 +162,9 @@ test("a refused batch still counts against the limit", async () => {
 
 test("control characters and length are removed from logged values", () => {
   expect(logSafe("a\nb\u001b[31m\u0000\u007f")).not.toMatch(/[\x00-\x1f\x7f]/);
+  expect(logSafe("a\u0080\u009b\u009f\u2028\u2029b")).toBe("a?????b");
   expect(logSafe("x".repeat(500))).toHaveLength(64);
+  expect(logSafe("x".repeat(500), 200)).toHaveLength(200);
 });
 
 test("a client cannot forge or colour a log line", async () => {
@@ -195,6 +199,99 @@ test("headers must arrive well before the whole request", () => {
   const server = createServer();
   hardenServer(server);
   expect([server.headersTimeout, server.requestTimeout]).toEqual([10_000, 30_000]);
+});
+
+/** Write exactly these header bytes (latin1) and body: fetch would tidy or refuse them. */
+function rawPost(url: string, headers: string[], body: Buffer): Promise<{ status: number; bytes: number; text: string }> {
+  const chunked = headers.some((line) => /^transfer-encoding:/i.test(line));
+  const head = ["POST /mcp HTTP/1.1", "Host: x", "Connection: close", "Accept: application/json, text/event-stream",
+    ...headers, ...(chunked ? [] : [`Content-Length: ${body.length}`])].join("\r\n") + "\r\n\r\n";
+  const payload = chunked
+    ? Buffer.concat([Buffer.from(body.length.toString(16) + "\r\n"), body, Buffer.from("\r\n0\r\n\r\n")])
+    : body;
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    const socket = connect(Number(new URL(url).port), "127.0.0.1", () => {
+      socket.write(Buffer.concat([Buffer.from(head, "latin1"), payload]));
+    });
+    socket.on("data", (chunk: Buffer) => {
+      chunks.push(chunk);
+      // A 200 stream says keep-alive whatever we ask, so stop at its last chunk.
+      if (chunk.toString("latin1").endsWith("0\r\n\r\n")) socket.end();
+    });
+    // A server that refuses unread may reset after answering: only a reset with no answer is a failure.
+    socket.on("error", (error) => {
+      if (chunks.length === 0) reject(error);
+    });
+    socket.on("close", () => {
+      const all = Buffer.concat(chunks);
+      resolve({ status: Number(all.toString("latin1", 9, 12)), bytes: all.length, text: all.toString() });
+    });
+  });
+}
+
+const batch = Buffer.from(JSON.stringify(Array.from({ length: 100 }, (_, i) => listCall(i))));
+const json = (value: string) => `Content-Type: ${value}`;
+const JSON_TYPE = json("application/json");
+
+test.each<[name: string, headers: string[], body: Buffer, status: number]>([
+  ["a trailing 0xA0 byte", [json("application/json\xa0")], batch, 415],
+  ["a leading 0xA0 byte", [json("\xa0application/json")], batch, 415],
+  ["0xA0 before a parameter", [json("application/json\xa0; charset=utf-8")], batch, 415],
+  ["a trailing 0x85 byte", [json("application/json\x85")], batch, 415],
+  ["a trailing tab", [json("application/json\t")], batch, 400],
+  ["trailing spaces", [json("application/json   ")], batch, 400],
+  ["upper case", [json("APPLICATION/JSON")], batch, 400],
+  ["mixed case", [json("application/JSON")], batch, 400],
+  ["a bare semicolon", [json("application/json;")], batch, 400],
+  ["application/x-json", [json("application/x-json")], batch, 415],
+  ["a +json suffix", [json("application/vnd.x+json")], batch, 415],
+  ["text/json", [json("text/json")], batch, 415],
+  ["text/plain", [json("text/plain")], batch, 415],
+  ["no content type", [], batch, 415],
+  ["two types, JSON first", [JSON_TYPE, json("text/plain")], batch, 400],
+  ["two types, JSON last", [json("text/plain"), JSON_TYPE], batch, 415],
+  ["charset latin1", [json("application/json; charset=latin1")], batch, 415],
+  ["charset utf-16le", [json("application/json; charset=utf-16le")], Buffer.from(batch.toString(), "utf16le"), 400],
+  ["gzip", [JSON_TYPE, "Content-Encoding: gzip"], gzipSync(batch), 415],
+  ["GZIP", [JSON_TYPE, "Content-Encoding: GZIP"], gzipSync(batch), 415],
+  ["br on a plain body", [JSON_TYPE, "Content-Encoding: br"], batch, 415],
+  ["an encoding with 0xA0", [JSON_TYPE, "Content-Encoding: identity\xa0"], batch, 415],
+  ["identity", [JSON_TYPE, "Content-Encoding: identity"], batch, 400],
+  ["chunked JSON", [JSON_TYPE, "Transfer-Encoding: chunked"], batch, 400],
+  ["chunked with 0xA0", [json("application/json\xa0"), "Transfer-Encoding: chunked"], batch, 415],
+  ["chunked with no type", ["Transfer-Encoding: chunked"], batch, 415],
+  ["a byte-order mark", [JSON_TYPE], Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), batch]), 400],
+  ["a leading 0xA0 in the body", [JSON_TYPE], Buffer.concat([Buffer.from([0xc2, 0xa0]), batch]), 400],
+  ["body null", [JSON_TYPE], Buffer.from("null"), 400],
+  ["body string", [JSON_TYPE], Buffer.from('"x"'), 400],
+  ["body number", [JSON_TYPE], Buffer.from("5"), 400],
+])("%s is refused before any tool runs", async (_, headers, body, status) => {
+  quiet();
+  const run = vi.spyOn(listCatalog, "run");
+  const s = await start();
+  const r = await rawPost(s.url, headers, body);
+  expect(r.status).toBe(status);
+  expect(r.bytes).toBeLessThan(1024);
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a single object with a charset still works, byte for byte as a client sends it", async () => {
+  quiet();
+  const s = await start();
+  const r = await rawPost(s.url, [json("application/json; charset=utf-8")], Buffer.from(PING));
+  expect(r.status).toBe(200);
+});
+
+test("the request log names only the JSON-RPC methods the server handles", async () => {
+  const log = quiet();
+  const s = await start();
+  for (const method of ["zzzsecretword", "__proto__", "constructor", "notifications/zzzsecretword", "resources/templates/list"])
+    await (await post(s.url, JSON.stringify({ jsonrpc: "2.0", id: 1, method }))).text();
+  const lines = () => log.mock.calls.map(([line]) => String(line)).filter((line) => line.startsWith("mcp "));
+  await vi.waitFor(() => expect(lines()).toHaveLength(5));
+  expect(lines().map((line) => line.split(" ")[2])).toEqual(
+    ["OTHER", "OTHER", "OTHER", "notifications", "resources/templates/list"]);
 });
 
 test("CORS answers a preflight without credentials", async () => {
@@ -238,7 +335,7 @@ test("a declared length over 1 MB that is not JSON typed is refused unread", asy
     req.on("error", reject);
     req.flushHeaders();
   });
-  expect(status).toBe(413);
+  expect(status).toBe(415);
 });
 
 test("a request that throws gets a generic 500 and the server keeps answering", async () => {

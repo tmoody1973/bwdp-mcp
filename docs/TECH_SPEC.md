@@ -413,7 +413,7 @@ serveStdio(() => createServer(ds));    // --stdio
 createHttpApp(ds).listen(port, "0.0.0.0");
 ```
 
-- **Routes.** `/mcp` (POST; other methods 405 with `Allow`; OPTIONS is the CORS preflight) and `/healthz` (GET). Anything else is 404. A JSON-RPC batch (array body) is refused with 400: one request is one call, so the rate limit means what it says.
+- **Routes.** `/mcp` (POST; other methods 405 with `Allow`; OPTIONS is the CORS preflight) and `/healthz` (GET). Anything else is 404. A JSON-RPC batch (array body) is refused with 400: one request is one call, so the rate limit means what it says. A POST whose body our parser did not read (not `application/json`) is refused with 415, so the SDK never parses a body itself.
 - **CORS.** `origin: "*"`, `allowedHeaders: ["*"]`, `exposedHeaders: ["Mcp-Session-Id"]`, never credentials.
 - **Host and Origin.** Not validated in S1: the data is public and read-only, and the SDK warns on stderr.
 - **Bodies.** 1 MB at most.
@@ -430,6 +430,8 @@ createHttpApp(ds).listen(port, "0.0.0.0");
 - The container port is not published; only the proxy reaches it.
 - `PUBLIC_SERVER_URL` is set in Coolify.
 - `TRUST_PROXY_HOPS=1` is set in Coolify.
+- Exactly one proxy is in front of the server.
+- No other container on the shared network can reach the port (unpublishing the port does not ensure this).
 
 ### 7.2 Server identity and instructions
 
@@ -983,6 +985,8 @@ Before the server is reachable from the internet (section 7.1):
 - The container port is not published; only the proxy reaches it.
 - `PUBLIC_SERVER_URL` is set in Coolify.
 - `TRUST_PROXY_HOPS=1` is set in Coolify.
+- Exactly one proxy is in front of the server.
+- No other container on the shared network can reach the port (unpublishing the port does not ensure this).
 
 **S3.** 5 views render in Claude Desktop, the basic host (360 px and 1280 px, no console or CSP errors), and claude.ai. Playwright matrix passes in light and dark. App tools `set_place` and `set_measure` work on claude.ai. Every view stays under the bundle budget with an empty CSP.
 
