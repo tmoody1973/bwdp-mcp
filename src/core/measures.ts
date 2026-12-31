@@ -117,19 +117,12 @@ export function valuesFor(ds: Dataset, place: Place, m: MeasureRef, groups: Grou
   return m.kind === "place" ? placeValues(ds, place, m, groups) : publishedValues(ds, place, m, groups);
 }
 
-/** The site's footnotes for measures whose figures carry no note of their own. */
-const MEASURE_NOTES: Record<string, string> = {
-  denial: "Covers all types of home loan. Does not account for income, credit or debt, so it does not show "
-    + "why loans were denied.",
-  nobroadband: "Includes homes with no computer. The earlier figure is much higher partly because home "
-    + "internet grew quickly.",
-  income: "Not compared over time because older figures are in older dollars.",
-};
-
 /** What the site prints beside the figures behind `values`: its footnotes, then row notes. All marked as source text. */
 export function noteCaveats(ds: Dataset, values: EnvelopeValue[]): string[] {
+  // The site's footnotes, for measures whose figures carry no note of their own.
+  const notes: Record<string, string> = ds.bwdp.pageNotes.measures;
   const footnotes = [...new Set(values.map((v) => v.measureId))].flatMap((id) => {
-    const note = MEASURE_NOTES[id];
+    const note = notes[id];
     return note ? [`${note} (The site's note on "${ds.measureById.get(id)!.t}".)`] : [];
   });
   const rowNotes = values.map((v) => publishedRow(ds, v.measureId, v.placeId)?.note).filter((note) => note !== undefined);

@@ -47,7 +47,7 @@ function assertPublishedPlaces(d: SiteData): void {
   }
 }
 
-export function normalizeBwdp(d: SiteData, resolveSourceId: ResolveSourceId): Bwdp {
+export function normalizeBwdp(d: SiteData, resolveSourceId: ResolveSourceId): Omit<Bwdp, "pageNotes"> {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- these two are dropped on purpose
   const { sources: _sources, library: _library, ...kept } = d;
   assertNoSlugClash(d.published.map((r) => r.t));

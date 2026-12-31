@@ -3,6 +3,7 @@ import { normalizeBwdp, slug } from "../../scripts/lib/normalize.js";
 import { Bwdp } from "../../src/data/schema.js";
 import { SiteD } from "../../src/data/site-schema.js";
 import raw from "../fixtures/site-D.json" with { type: "json" };
+import { ds } from "../helpers/ds.js";
 
 const fixture = SiteD.parse(raw);
 
@@ -44,5 +45,7 @@ test("drops sources and library, keeps everything else unchanged", () => {
 });
 
 test("output passes its own schema", () => {
-  expect(() => Bwdp.parse(normalizeBwdp(fixture, () => "acs-core"))).not.toThrow();
+  // pageNotes come from the page, not from `const D`; the extract adds them.
+  const data = { ...normalizeBwdp(fixture, () => "acs-core"), pageNotes: ds.bwdp.pageNotes };
+  expect(() => Bwdp.parse(data)).not.toThrow();
 });

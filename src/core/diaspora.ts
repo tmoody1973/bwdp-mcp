@@ -79,7 +79,7 @@ function originBoxes(ds: Dataset): SiteTable[] {
   const { period } = ds.bwdp.meta;
   const birthplace = statewide(ds, "birthplace");
   const born = `${period}. Counts residents of every race born there.`;
-  const residents = `${period}. Black residents, including those who are also another race.`;
+  const residents = `${period}. ${ds.bwdp.pageNotes.residentsIncludingOtherRaces}`;
   const cards = [...ofKind(ds, "greencards")].sort((a, b) => b.n - a.n).slice(0, 12);
   return [
     ...box("Where Black residents were born", statewide(ds, "nativity").filter((d) => d.y === period), `${period}.`),

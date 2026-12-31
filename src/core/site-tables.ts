@@ -52,7 +52,7 @@ export function conditionsTable(ds: Dataset): SiteTable {
         const estimate = byBirthplace[place];
         return estimate ? flagged(`${estimate[0].toFixed(1)}%`, estimate[2]) : DASH;
       })]),
-    note: `${conditionsYear}. Black residents, including those who are also another race. A dash means there is not enough data.`,
+    note: `${conditionsYear}. ${ds.bwdp.pageNotes.residentsIncludingOtherRaces} A dash means there is not enough data.`,
     sources: [{ t: "Census Bureau, survey person records", u: conditionsLink }],
   };
 }
@@ -112,7 +112,7 @@ export function peopleTable(ds: Dataset, title: string, heads: string[], rows: C
 }
 
 const residentsNote = (ds: Dataset): string =>
-  `${ds.bwdp.people.period}. Black residents, including those who are also another race.`;
+  `${ds.bwdp.people.period}. ${ds.bwdp.pageNotes.residentsIncludingOtherRaces}`;
 
 function collegeTables(ds: Dataset): SiteTable[] {
   const colleges = [...ds.bwdp.colleges].sort((a, b) => b.b - a.b);

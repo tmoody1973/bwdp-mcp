@@ -60632,5 +60632,16 @@
    68,
    "2024"
   ]
+ },
+ "pageNotes": {
+  "measures": {
+   "denial": "Covers all types of home loan. Does not account for income, credit or debt, so it does not show why loans were denied.",
+   "nobroadband": "Includes homes with no computer. The earlier figure is much higher partly because home internet grew quickly.",
+   "income": "Not compared over time because older figures are in older dollars."
+  },
+  "residentsIncludingOtherRaces": "Black residents, including those who are also another race.",
+  "countingOtherRaces": "counting those who are also another race",
+  "whoIsCounted": "In most Census figures, \"Black\" means people who reported Black or African American as their only race, including those who are also Hispanic. White residents are those who are not Hispanic, except in home loan data. The Black Diaspora page also counts people who reported more than one group.",
+  "reliability": "When an estimate's standard error is more than 15 percent of the estimate, we mark it with an asterisk. Above 30 percent, we leave it out. For percentages above 50, we apply the rule to the other side of the percentage. For school and home loan figures, we leave out places with fewer than 50 Black students or applicants and mark those with fewer than 100. For life expectancy, we mark figures with a 95 percent margin above 3 years and leave out those above 5. \"Better\" and \"worse\" appear only when a change is larger than the margin of error."
  }
 }
