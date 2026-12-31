@@ -15,7 +15,6 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: write
 
 concurrency:
   group: site-check
@@ -82,7 +81,9 @@ jobs:
             echo
             echo "- Figures file changed: **$FIGURES**"
             echo "- Source list changed: **$SOURCES**"
-            echo "- Lines changed in \`data/bwdp.json\`: $(git diff --cached --numstat -- data/bwdp.json | awk '{print "+"$1" / -"$2}')"
+            echo "- Lines changed in \`data/bwdp.json\`: $(git diff --cached --numstat -- data/bwdp.json | awk '{print "+"$1" / -"$2}' | grep . || echo none)"
+            echo
+            echo "**To run the tests, press \"Approve and run workflows\" on this page.** GitHub holds them because this pull request was opened by automation."
             echo
             echo "Read the diff before merging: merging makes the server serve the new figures on its next deploy."
             echo "If \`check\` is red, a figure the tests pin has changed. That is expected when the site updates; the pinned value needs a deliberate update in the same pull request."
@@ -91,5 +92,3 @@ jobs:
           git commit -m "data: site copy of $DAY"
           git push -u origin "$BRANCH"
           gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
-          # A pull request opened by this workflow does not start other workflows by itself, so start the check here.
-          gh workflow run ci.yml --ref "$BRANCH"
