@@ -3,7 +3,7 @@ import { z } from "zod";
 import { findPrograms } from "../../core/programs.js";
 import { conditionsTable, industryTable, loansTable } from "../../core/site-tables.js";
 import { echo, SOURCE_DATA_NOTE } from "../envelope.js";
-import { distinctNeeds, listingAnswer } from "./find-help.js";
+import { distinctNeeds, listingAnswer } from "../listing.js";
 import type { ToolDef } from "./tool-def.js";
 
 const inputSchema = z.strictObject({
@@ -22,12 +22,14 @@ export const findBusinessSupport: ToolDef<typeof inputSchema> = {
   inputSchema,
   run(ds, input) {
     const { need, place } = input;
+    const listed = findPrograms(ds, { area: "biz" });
     return listingAnswer(ds, {
       query: input, place,
-      programs: findPrograms(ds, { area: "biz", ...(need ? { need: SITE_NEEDS[need] } : {}) }),
+      // The site's category exactly, not the word search find_help uses.
+      programs: listed.filter((p) => !need || p.need === SITE_NEEDS[need]),
       subject: need ?? "Black-owned businesses",
       searched: echo(need ?? "Black-owned businesses"),
-      needsListed: distinctNeeds(findPrograms(ds, { area: "biz" })),
+      needsListed: distinctNeeds(listed),
       tables: [loansTable(ds), industryTable(ds), conditionsTable(ds)],
     });
   },

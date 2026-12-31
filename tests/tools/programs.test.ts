@@ -1,11 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { CONFIRM, findPrograms } from "../../src/core/programs.js";
+import { CONFIRM, findPrograms, isStale, programText } from "../../src/core/programs.js";
 import type { Dataset } from "../../src/data/load.js";
 import { findBusinessSupport } from "../../src/server/tools/find-business-support.js";
+import { listingAnswer } from "../../src/server/listing.js";
 import { findHelp } from "../../src/server/tools/find-help.js";
 import { ds } from "../helpers/ds.js";
 
-const STATEWIDE = "These programs are listed statewide. The site does not list programs by county.";
+const SCOPE = "The site does not sort programs by county. Some serve only certain areas; read each description.";
+const BUSINESS = "For business loans, contracts and advice, use find_business_support.";
 const CRISIS = "If you or someone you know is struggling, call or text 988, any time.";
 
 /** The real data set with other listings in place of the site's. */
@@ -24,7 +26,7 @@ test("loans filter", () => {
   expect(o.envelope.programs!.every((p) => p.need === "Loans and money")).toBe(true);
   expect(o.envelope.programs![0]).toMatchObject({ link: "https://www.wwbic.com", checked: "2026-12-30" });
   expect(o.envelope.programs![0]!.whatItDoes).toBe("[source-data] Small business loans, including for startups, plus coaching.");
-  expect(o.text).toContain("Link: https://www.wwbic.com (link checked 2026-12-30)");
+  expect(o.text).toContain("Link: https://www.wwbic.com\nLast checked by the site on Dec 30, 2026");
   expect(o.text).toContain("from the Black Wisconsin Data Project site's programs list, copied from the site on");
 });
 
@@ -62,8 +64,9 @@ test("find_help with no match lists the needs", () => {
   expect(o.text).toContain("list_catalog");
 });
 
-test("find_help with a county says programs are statewide", () => {
-  expect(findHelp.run(ds, { need: "finding work", place: "Milwaukee" }).envelope.caveats).toContain(STATEWIDE);
+test("find_help with a county says the list is not sorted or filtered by county", () => {
+  expect(findHelp.run(ds, { need: "finding work", place: "Milwaukee" }).envelope.caveats)
+    .toEqual(expect.arrayContaining([SCOPE, "This list is not filtered to Milwaukee County."]));
 });
 
 test("an unknown place is an error, in both tools", () => {
@@ -81,12 +84,6 @@ describe("which listings", () => {
     expect(findPrograms(ds, {})).toHaveLength(ds.bwdp.resources.length);
   });
 
-  test("a safety request carries the 988 line, others do not", () => {
-    expect(findHelp.run(ds, { area: "safety" }).text).toContain(CRISIS);
-    expect(findHelp.run(ds, { need: "Safety" }).text).toContain(CRISIS);
-    expect(findHelp.run(ds, {}).text).not.toContain("988,");
-  });
-
   test("unknown arguments are refused", () => {
     expect(() => findHelp.inputSchema.parse({ county: "Dane" })).toThrow();
     expect(() => findBusinessSupport.inputSchema.parse({ need: "grants" })).toThrow();
@@ -101,8 +98,8 @@ describe("a listing with gaps", () => {
 
   test("prints nothing for an empty field or a link that is not http", () => {
     const o = findBusinessSupport.run(withResources([bare]), {});
-    expect(o.text).toContain("**Bare**\n\n");
-    for (const absent of ["Who can use it", "Cost:", "Link:", "javascript:", "N/A"]) expect(o.text).not.toContain(absent);
+    expect(o.text).toContain("**Bare**\nLast checked by the site on");
+    for (const absent of ["Who can use it", "Cost:", "Link:", "javascript:", "N/A", "[source-data] \n"]) expect(o.text).not.toContain(absent);
     expect(o.envelope.programs![0]).toMatchObject({ link: "", whatItDoes: "", whoCanUse: "", cost: "" });
   });
 
@@ -112,5 +109,112 @@ describe("a listing with gaps", () => {
     expect(o.envelope.headline).toBe('No listed program matches "loans".');
     expect(o.text).toContain("Needs listed: Advice.");
     expect(o.envelope.tables).toHaveLength(3);
+  });
+});
+
+describe("the crisis line", () => {
+  test.each(["suicide", "crisis", "I want to die", "overdose", "domestic violence", "health insurance"])(
+    "is directly under the headline for %s", (need) => {
+      const o = findHelp.run(ds, { need });
+      expect(o.text.split("\n").filter(Boolean)[1]).toBe(CRISIS);
+      expect(o.text.split(CRISIS)).toHaveLength(2);
+      expect(o.envelope.caveats).toContain(CRISIS);
+    });
+
+  test("is on the unfiltered list and on an unknown place", () => {
+    for (const o of [findHelp.run(ds, {}), findHelp.run(ds, { place: "Atlantis" })]) {
+      expect(o.text.split("\n").filter(Boolean)[1]).toBe(CRISIS);
+      expect(o.envelope.caveats).toContain(CRISIS);
+    }
+  });
+});
+
+const names = (need: string): string[] => findHelp.run(ds, { need }).envelope.programs!.map((p) => p.name);
+
+describe("ordinary words", () => {
+  test.each([
+    ["housing", "HUD-approved housing counselors"],
+    ["job", "Job Center of Wisconsin"],
+    ["jobs", "Job Center of Wisconsin"],
+    ["GED", "Wisconsin GED and HSED program"],
+    ["prison", "Department of Corrections reentry programs"],
+    ["driver license", "Legal Action of Wisconsin"],
+    ["Driver\u2019s License", "Legal Action of Wisconsin"],
+    ["health insurance", "Covering Wisconsin"],
+    ["badgercare", "ACCESS Wisconsin"],
+  ])("%s finds %s", (need, name) => {
+    expect(names(need)).toContain(name);
+  });
+
+  test("a word matches only where a word starts", () => {
+    expect(names("rent")).not.toContain("Wisconsin Shares");
+    expect(names("arents")).toEqual([]);
+  });
+
+  test("childcare and child care find the same programs", () => {
+    expect(names("childcare")).toEqual(names("child care"));
+    expect(names("childcare")).toEqual(expect.arrayContaining(["ACCESS Wisconsin", "Wisconsin Shares"]));
+  });
+
+  test("every word must match, and punctuation alone matches nothing", () => {
+    expect(names("housing yacht")).toEqual([]);
+    expect(names("!!!")).toEqual([]);
+  });
+
+  test("results keep the site order", () => {
+    const key = (p: { need: string; name: string }): string => `${p.need}|${p.name}`; // names repeat
+    const all = findPrograms(ds, {}).map(key);
+    const at = findPrograms(ds, { need: "wisconsin" }).map((p) => all.indexOf(key(p)));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+  test("the answer says what was searched", () => {
+    expect(findHelp.run(ds, { need: "housing" }).text.split("\n").filter(Boolean)[2])
+      .toBe('Programs whose need, topic, name, description or "who can use it" line contains "housing".');
+  });
+
+  test("a business word points to the other tool on a miss", () => {
+    for (const need of ["loans", "contracts", "advice", "yacht repair"]) {
+      const o = findHelp.run(ds, { need });
+      if (o.envelope.programs!.length === 0) expect(o.text.endsWith(`\n${BUSINESS}`)).toBe(true);
+    }
+    expect(findHelp.run(ds, { need: "loans" }).envelope.programs).toEqual([]);
+  });
+
+  test("the business filter stays on the site's category", () => {
+    expect(findBusinessSupport.run(ds, { need: "advice" }).envelope.programs!.every((p) => p.need === "Advice")).toBe(true);
+    expect(findBusinessSupport.run(ds, { need: "contracts" }).envelope.programs).toHaveLength(2);
+  });
+});
+
+describe("business figures say they are statewide", () => {
+  const notes = (place?: string): string[] =>
+    findBusinessSupport.run(ds, place ? { place } : {}).envelope.tables!.map((t) => t.note!);
+
+  test.each([
+    [undefined, "Statewide figures. "], ["Wisconsin", "Statewide figures. "],
+    ["Vilas County", "Statewide figures, not for this county. "],
+  ])("with place %s", (place, start) => {
+    expect(notes(place).every((note) => note.startsWith(start))).toBe(true);
+    expect(findBusinessSupport.run(ds, place ? { place } : {}).text.split(start.trim())).toHaveLength(4);
+  });
+});
+
+describe("a listing the site calls old", () => {
+  const program = findPrograms(ds, { need: "health insurance" })[0]!;
+  const after = (days: number): Date => new Date(new Date("2026-12-30T12:00").getTime() + days * 864e5);
+  const OLD = ". This may be out of date.";
+
+  test("is old only past 183 days, as on the site", () => {
+    expect([isStale("2026-12-30", after(182)), isStale("2026-12-30", after(184))]).toEqual([false, true]);
+    expect(programText(program, after(182))).toContain("Last checked by the site on Dec 30, 2026");
+    expect(programText(program, after(182))).not.toContain(OLD);
+    expect(programText(program, after(184))).toContain(`Last checked by the site on Dec 30, 2026${OLD}`);
+  });
+
+  test("is named in dataStatus.stale", () => {
+    const listing = { query: {}, programs: [program], searched: "x", needsListed: [] };
+    expect(listingAnswer(ds, { ...listing, now: after(182) }).envelope.dataStatus.stale).toEqual([]);
+    expect(listingAnswer(ds, { ...listing, now: after(184) }).envelope.dataStatus.stale).toEqual([program.name]);
   });
 });
