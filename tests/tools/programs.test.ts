@@ -22,9 +22,24 @@ test("7 business programs, WWBIC first", () => {
   expect(o.text).toContain(CONFIRM);
 });
 
+test("loans also names listings filed elsewhere that mention lenders, apart from the match", () => {
+  const o = findBusinessSupport.run(ds, { need: "loans" });
+  expect(o.envelope.headline).toBe("1 program(s) for loans.");
+  expect(o.envelope.programs!.map((p) => p.name)).toEqual(
+    ["WWBIC", "WEDC list of chambers and lenders", "Milwaukee County business resources"]);
+  const note = "The site files these under another heading; their name or description mentions loans or lenders.";
+  expect(o.text).toContain(note);
+  expect(o.text.indexOf("**WWBIC**")).toBeLessThan(o.text.indexOf(note));
+  expect(o.text.indexOf(note)).toBeLessThan(o.text.indexOf("**Milwaukee County business resources**"));
+  expect(o.envelope.caveats.join(" ")).toContain("chosen by this project's word list, not by the site");
+  // Other needs are untouched.
+  expect(findBusinessSupport.run(ds, { need: "contracts" }).envelope.programs).toHaveLength(2);
+  expect(findBusinessSupport.run(ds, {}).text).not.toContain(note);
+});
+
 test("loans filter", () => {
   const o = findBusinessSupport.run(ds, { need: "loans" });
-  expect(o.envelope.programs!.every((p) => p.need === "Loans and money")).toBe(true);
+  expect(o.envelope.programs!.filter((p) => p.need === "Loans and money").map((p) => p.name)).toEqual(["WWBIC"]);
   expect(o.envelope.programs![0]).toMatchObject({ link: "https://www.wwbic.com", checked: "2026-12-30" });
   expect(o.envelope.programs![0]!.whatItDoes).toBe("[source-data] Small business loans, including for startups, plus coaching.");
   expect(o.text).toContain("Link: https://www.wwbic.com\nLast checked by the site on Dec 30, 2026");
