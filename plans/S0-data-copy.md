@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node 22, TypeScript (strict, ESM), pnpm 10, zod >= 4.2, vitest, eslint + typescript-eslint, tsx.
 
-**Spec:** `docs/TECH_SPEC.md` sections 3, 4, 6.5, 6.6, 12, 13 and `docs/DESIGN_NOTES.md` (the notes win where they differ). Linear milestone: **S0 Data copy**.
+**Spec:** `docs/TECH_SPEC.md` sections 3, 4, 6.5, 6.6, 12, 13 and `docs/DESIGN_NOTES.md` (the notes win where they differ). Linear project `bwdp-mcp` (P-MOO-47), milestone **S0 Data copy**, issues MOO-992 to MOO-1000.
 
 ## Global Constraints
 
@@ -21,7 +21,7 @@
 - Reliability `q` is copied, never recomputed.
 - Cite-only sources (Pew, Williams Institute) are never copied: their tables keep title, period, source and link, and lose the value.
 - Immutable style: functions return new objects, never mutate inputs.
-- Commits: conventional format ending with the Linear issue id, for example `feat(data): site extractor (BWDP-2)`. No attribution lines.
+- Commits: conventional format ending with the Linear issue id, for example `feat(data): site extractor (MOO-993)`. No attribution lines.
 - Counts that must hold (measured on the site build of December 31, 2026): topics 21, measures 10, places 73, published 501 (81 distinct titles, 16 areas), diaspora 305, sources 47, resources 36, colleges 16, library 278, trial cities 72, trial studies 890.
 
 ## Facts about the site data the spec gets wrong (measured, use these)
@@ -66,6 +66,8 @@ Each has a test in the task that owns the code (Tasks 3, 6, 5, 4, 7).
 
 ### Task 1: Project tooling
 
+**Linear:** MOO-992
+
 **Files:**
 - Create: `package.json`, `tsconfig.json`, `eslint.config.js`, `vitest.config.ts`, `tests/smoke.test.ts`
 - Modify: `.gitignore` (confirm `data/raw/`, `dist/`, `node_modules/` are listed)
@@ -102,11 +104,13 @@ test("check script runs typecheck, lint and tests", () => {
 
 - [ ] **Step 6: Prove the fetch ban.** Create `src/tmp-ban.ts` containing `export const x = () => fetch("https://example.com");`. Run `pnpm eslint src/tmp-ban.ts`. Expected: error `Network calls only in src/live/**`. Delete the file.
 - [ ] **Step 7: Run** `pnpm check`. Expected: exit 0, 1 test passed.
-- [ ] **Step 8: Commit** `chore: project tooling (BWDP-n)`.
+- [ ] **Step 8: Commit** `chore: project tooling (MOO-992)`.
 
 ---
 
 ### Task 2: Cut the data out of the page
+
+**Linear:** MOO-993
 
 **Files:**
 - Create: `scripts/lib/extract-d.ts`
@@ -143,11 +147,13 @@ test("throws when braces never close", () => {
 - [ ] **Step 2: Run** `pnpm vitest run tests/data/extract-d.test.ts`. Expected: FAIL, module not found.
 - [ ] **Step 3: Implement `extractD`.** Find `/const D\s*=\s*\{/`, walk characters counting braces while tracking double-quoted strings and backslash escapes, `JSON.parse` the slice. The site's blob is valid JSON (double-quoted). Never `eval` it and never use `vm`: the page is untrusted input.
 - [ ] **Step 4: Run** the same command. Expected: 5 passed.
-- [ ] **Step 5: Commit** `feat(data): cut const D out of the site page (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(data): cut const D out of the site page (MOO-993)`.
 
 ---
 
 ### Task 3: Raw site shape
+
+**Linear:** MOO-994
 
 **Files:**
 - Create: `src/data/site-schema.ts`
@@ -184,11 +190,13 @@ test("a study is a 5-item tuple", () => {
 - [ ] **Step 2: Run** `pnpm vitest run tests/data/site-schema.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement the schemas** from "Facts about the site data" above. Use `z.strictObject` for `SiteD`, `SiteValue`, `SitePublished`, `SiteSource`, `SiteResource`, `SiteLibrary`, `SiteMeasure` and place groups, so a renamed or added key fails loudly. `SiteValue`: `v` number, `m` number or null, `q` enum `ok|care|low`, `n` optional non-negative integer. Place group object: `b` required, `pb/all/h/a/w` nullable. `SiteD.tables`, `SiteD.lists`, `SiteD.more`, `SiteD.people`, `SiteD.diaspora`, `SiteD.colleges`, `SiteD.topics` are typed from the shapes printed by `scripts/lib/extract-d.ts` on the real page in Task 4; until then type them `z.unknown()` and tighten in Task 4 Step 5.
 - [ ] **Step 4: Run** the same command. Expected: 6 passed.
-- [ ] **Step 5: Commit** `feat(data): schema for the raw site data (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(data): schema for the raw site data (MOO-994)`.
 
 ---
 
 ### Task 4: Download, strip cite-only values, commit the fixture
+
+**Linear:** MOO-995
 
 **Files:**
 - Create: `scripts/lib/cite-only.ts`, `scripts/extract-site-data.ts`, `tests/fixtures/site-D.json`
@@ -261,11 +269,13 @@ If the first test fails because the site has since been rebuilt, update the coun
 
 - [ ] **Step 7: Run** `pnpm check`. Expected: exit 0.
 - [ ] **Step 8: Check nothing private is in the fixture:** `grep -c "pewresearch" tests/fixtures/site-D.json` may be non-zero (links are fine); `node -e 'const d=require("./tests/fixtures/site-D.json");console.log(d.tables.faith.some(r=>"v" in r))'` prints `false`.
-- [ ] **Step 9: Commit** `feat(data): site fixture with cite-only values removed (BWDP-n)`.
+- [ ] **Step 9: Commit** `feat(data): site fixture with cite-only values removed (MOO-995)`.
 
 ---
 
 ### Task 5: Output shape and the figures file
+
+**Linear:** MOO-996
 
 **Files:**
 - Create: `src/data/schema.ts`, `scripts/lib/normalize.ts`
@@ -314,11 +324,13 @@ test("output passes its own schema", () => {
 - [ ] **Step 2: Run** `pnpm vitest run tests/data/normalize.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement** `slug`, `Bwdp` and `normalizeBwdp`. `Bwdp` reuses the `Site*` sub-schemas with `.extend` for the added fields.
 - [ ] **Step 4: Run** the same command. Expected: 6 passed.
-- [ ] **Step 5: Commit** `feat(data): normalize figures into bwdp.json shape (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(data): normalize figures into bwdp.json shape (MOO-996)`.
 
 ---
 
 ### Task 6: The source registry
+
+**Linear:** MOO-997
 
 **Files:**
 - Create: `scripts/lib/tracked-sources.ts`, `scripts/lib/sources.ts`
@@ -417,11 +429,13 @@ test("picks the row whose topics include the area", () => {
 - [ ] **Step 2: Run** `pnpm vitest run tests/data/sources.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement** `TRACKED`, the schemas, `buildSources`, `makeResolver`. `buildSources` must throw if `TRACKED[i]` and `d.sources[i].row - 1` disagree, or if the site has other than 47 rows.
 - [ ] **Step 4: Run** the same command. Expected: 9 passed. If the library mode counts differ, print the kind histogram, fix the mapping (not the test) unless the site's kinds changed, and record the real counts here.
-- [ ] **Step 5: Commit** `feat(data): source registry with 47 tracked and 278 library records (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(data): source registry with 47 tracked and 278 library records (MOO-997)`.
 
 ---
 
 ### Task 7: Write the three files
+
+**Linear:** MOO-998
 
 **Files:**
 - Modify: `scripts/extract-site-data.ts`, `src/data/schema.ts` (add `BuildFile`)
@@ -461,11 +475,13 @@ test("a bad page writes nothing", () => {
 - [ ] **Step 3: Implement `runExtract`.** Build everything in memory, validate all three with their schemas, then write. Stable output: `JSON.stringify(value, null, 1) + "\n"`.
 - [ ] **Step 4: Run** `pnpm extract` then `git status --short data/`. Expected: three new files. Run `pnpm extract` again and `git status --short data/` shows no further change.
 - [ ] **Step 5: Run** `pnpm check`. Expected: exit 0.
-- [ ] **Step 6: Commit** `feat(data): generate bwdp.json, sources.json and build.json (BWDP-n)`.
+- [ ] **Step 6: Commit** `feat(data): generate bwdp.json, sources.json and build.json (MOO-998)`.
 
 ---
 
 ### Task 8: Parity test
+
+**Linear:** MOO-999
 
 **Files:**
 - Test: `tests/parity.test.ts`
@@ -494,11 +510,13 @@ test("build.json checksum matches the file on disk", () => {
 ```
 
 - [ ] **Step 2: Prove it can fail.** Temporarily change one digit in `data/bwdp.json` (for example `0.2727` to `0.2728`). Run `pnpm vitest run tests/parity.test.ts`. Expected: FAIL naming `$.places[0].m.own.b.v` and the checksum test. Restore with `git checkout data/bwdp.json`. Run again. Expected: 4 passed.
-- [ ] **Step 3: Commit** `test(data): parity between site copy and generated files (BWDP-n)`.
+- [ ] **Step 3: Commit** `test(data): parity between site copy and generated files (MOO-999)`.
 
 ---
 
 ### Task 9: Source audit
+
+**Linear:** MOO-1000
 
 **Files:**
 - Create: `scripts/audit-sources.ts`
@@ -532,7 +550,7 @@ test("reports a figure pointing at a cite-only source", () => {
 - [ ] **Step 3: Implement** `auditSources` and the CLI.
 - [ ] **Step 4: Run** `pnpm audit:sources`. Expected: `audit:sources OK: 47 tracked, 278 library, 501 published rows linked`, exit 0. Then `pnpm check`. Expected: exit 0.
 - [ ] **Step 5: Run the `source-verifier` subagent** on the stage's diff with this instruction: pick 12 figures from `data/bwdp.json` (4 Census, 4 published, 2 home-loan, 2 from tables), open each cited link, report mismatches only. Paste its report into the Linear issue.
-- [ ] **Step 6: Commit** `feat(data): source audit script (BWDP-n)`.
+- [ ] **Step 6: Commit** `feat(data): source audit script (MOO-1000)`.
 
 ## Stage exit
 
@@ -540,5 +558,5 @@ test("reports a figure pointing at a cite-only source", () => {
 
 ## Known gaps, on purpose
 
-- The site keeps a few per-measure footnotes in its page code (`const NOTE = {...}`), not in its data. They are JavaScript, not JSON, so copying them safely needs its own parser. Not copied in S0; a follow-up issue is filed in the S1 milestone.
+- The site keeps a few per-measure footnotes in its page code (`const NOTE = {...}`), not in its data. They are JavaScript, not JSON, so copying them safely needs its own parser. Not copied in S0; follow-up issue MOO-1018.
 - `reportsBlackSeparately` from the spec is not populated: the site does not publish it.

@@ -12,7 +12,7 @@ Reads `docs/PRD.md` and `docs/TECH_SPEC.md`, researches the repo, and writes a p
 
 ## Implementer (fresh session per issue)
 
-Takes one Linear issue, implements it, and runs `pnpm check` until it passes. Reports the commands it ran and their output as evidence. Opens a PR titled `BWDP-<n>: <title>`.
+Takes one Linear issue, implements it, and runs `pnpm check` until it passes. Reports the commands it ran and their output as evidence. Opens a PR titled `MOO-<n>: <title>`.
 
 ## source-verifier (`.claude/agents/source-verifier.md`)
 

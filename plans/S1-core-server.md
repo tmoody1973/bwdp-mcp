@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node 22, TypeScript, zod >= 4.2, `@modelcontextprotocol/server` 2.x, `@modelcontextprotocol/node` 2.x, `@modelcontextprotocol/express` 2.x, `@modelcontextprotocol/client` 2.x (tests only), express, cors, vitest.
 
-**Spec:** `docs/TECH_SPEC.md` sections 5, 7, 8, 10, 11, 12, 13; `docs/PRD.md` sections 8 and 9; `docs/DESIGN_NOTES.md` (wins where they differ). Depends on `plans/S0-data-copy.md` being complete. Linear milestone: **S1 Core server**.
+**Spec:** `docs/TECH_SPEC.md` sections 5, 7, 8, 10, 11, 12, 13; `docs/PRD.md` sections 8 and 9; `docs/DESIGN_NOTES.md` (wins where they differ). Depends on `plans/S0-data-copy.md` being complete. Linear project `bwdp-mcp` (P-MOO-47), milestone **S1 Core server**, issues MOO-1001 to MOO-1017.
 
 ## Global Constraints
 
@@ -101,6 +101,8 @@ export type ToolOutput = { text: string; envelope: Envelope; isError?: boolean }
 
 ### Task 1: Load and freeze the data
 
+**Linear:** MOO-1001
+
 **Files:** Create `src/data/load.ts`, `tests/helpers/ds.ts`. Test `tests/data/load.test.ts`.
 
 **Interfaces:**
@@ -144,11 +146,13 @@ Create `tests/fixtures/bad-data/` with three files holding `{}`.
 - [ ] **Step 2: Run** `pnpm vitest run tests/data/load.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Add `us` as nullable-optional to the place group schema. Merging builds new objects before freezing; the parsed input is not mutated.
 - [ ] **Step 4: Run** again. Expected: 4 passed.
-- [ ] **Step 5: Commit** `feat(data): load, index and freeze the dataset (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(data): load, index and freeze the dataset (MOO-1001)`.
 
 ---
 
 ### Task 2: Understand what the user typed
+
+**Linear:** MOO-1002
 
 **Files:** Create `src/data/catalog.ts`. Test `tests/data/catalog.test.ts`.
 
@@ -207,11 +211,13 @@ test("topic by id or title", () => {
 - [ ] **Step 2: Run** `pnpm vitest run tests/data/catalog.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** again. Expected: all pass.
-- [ ] **Step 5: Commit** `feat(data): resolve places, measures and topics from user wording (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(data): resolve places, measures and topics from user wording (MOO-1002)`.
 
 ---
 
 ### Task 3: Number formatting
+
+**Linear:** MOO-1003
 
 **Files:** Create `src/core/format.ts`. Test `tests/core/format.test.ts`.
 
@@ -239,11 +245,13 @@ test("published units are shown as stored", () => {
 - [ ] **Step 2: Run** `pnpm vitest run tests/core/format.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.** For `number`, `percent`: `toLocaleString("en-US", { maximumFractionDigits: 20 })`. `points` takes a rate difference (0.018) and multiplies by 100.
 - [ ] **Step 4: Run** again. Expected: 3 passed.
-- [ ] **Step 5: Commit** `feat(core): number formatting that matches the site (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(core): number formatting that matches the site (MOO-1003)`.
 
 ---
 
 ### Task 4: Envelope and text helpers
+
+**Linear:** MOO-1004
 
 **Files:** Create `src/core/types.ts` (the block above, verbatim), `src/server/envelope.ts`. Test `tests/server/envelope.test.ts`. Modify `docs/TECH_SPEC.md` section 7.3 to match `types.ts`.
 
@@ -294,11 +302,13 @@ test("mdTable", () => {
 - [ ] **Step 2: Run** `pnpm vitest run tests/server/envelope.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.** `cleanSourceText` removes `<script>...</script>` and `<style>...</style>` with their contents, then any remaining tags, then characters below U+0020 except newline, collapses runs of spaces, trims, cuts to 2,000.
 - [ ] **Step 4: Run** again. Expected: 5 passed.
-- [ ] **Step 5: Commit** `feat(server): envelope base and text helpers (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(server): envelope base and text helpers (MOO-1004)`.
 
 ---
 
 ### Task 5: Values with their citations
+
+**Linear:** MOO-1005
 
 **Files:** Create `src/core/measures.ts`. Test `tests/core/measures.test.ts`.
 
@@ -372,11 +382,13 @@ If no place has a `low` value in the data, that test must fail loudly (`expect(p
 - [ ] **Step 2: Run** `pnpm vitest run tests/core/measures.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** again. Expected: 9 passed. If `001` has a reading figure, pick any county id absent from that measure's rows.
-- [ ] **Step 5: Commit** `feat(core): values with citations for Census, home-loan and published figures (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(core): values with citations for Census, home-loan and published figures (MOO-1005)`.
 
 ---
 
 ### Task 6: Server skeleton and `list_catalog`
+
+**Linear:** MOO-1006
 
 **Files:** Create `src/server/tools/list-catalog.ts`, `src/server/tools/index.ts`, `src/server/createServer.ts`. Test `tests/tools/list-catalog.test.ts`, `tests/server/create-server.test.ts`. Modify `package.json`.
 
@@ -428,11 +440,13 @@ test("every tool is well formed", () => {
 - [ ] **Step 4: Run** `pnpm vitest run tests/tools/list-catalog.test.ts tests/server/create-server.test.ts`. Expected: FAIL.
 - [ ] **Step 5: Implement.**
 - [ ] **Step 6: Run** again, then `pnpm check`. Expected: pass.
-- [ ] **Step 7: Commit** `feat(server): server skeleton and list_catalog tool (BWDP-n)`.
+- [ ] **Step 7: Commit** `feat(server): server skeleton and list_catalog tool (MOO-1006)`.
 
 ---
 
 ### Task 7: `get_measure`
+
+**Linear:** MOO-1007
 
 **Files:** Create `src/server/tools/get-measure.ts`; add to `TOOLS`. Test `tests/tools/get-measure.test.ts`.
 
@@ -473,11 +487,13 @@ test("groups filter", () => {
 - [ ] **Step 2: Run** `pnpm vitest run tests/tools/get-measure.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** again. Expected: 5 passed.
-- [ ] **Step 5: Commit** `feat(server): get_measure tool (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(server): get_measure tool (MOO-1007)`.
 
 ---
 
 ### Task 8: `explain_change`
+
+**Linear:** MOO-1008
 
 **Files:** Create `src/core/change.ts`, `src/server/tools/explain-change.ts`. Test `tests/core/change.test.ts`, `tests/tools/explain-change.test.ts`.
 
@@ -533,11 +549,13 @@ test("no prior figure", () => {
 - [ ] **Step 2: Run** `pnpm vitest run tests/core/change.test.ts tests/tools/explain-change.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Text after the headline: the two-row table, `Combined margin of error: <display>` or `Combined margin of error: not published`, `sourceLines`, `dataLine`.
 - [ ] **Step 4: Run** again. Expected: 7 passed.
-- [ ] **Step 5: Commit** `feat(server): explain_change tool (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(server): explain_change tool (MOO-1008)`.
 
 ---
 
 ### Task 9: `compare_counties`
+
+**Linear:** MOO-1009
 
 **Files:** Create `src/core/compare.ts`, `src/server/tools/compare-counties.ts`. Test `tests/core/compare.test.ts`, `tests/tools/compare-counties.test.ts`. Modify `CLAUDE.md` (small-county rule line becomes `best county needs black >= 1000 and q == "ok" (the site's rule)`).
 
@@ -604,11 +622,13 @@ Use the measure's real title from the data in the headline test (`ds.measureById
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** again. Expected: 7 passed.
 - [ ] **Step 5: Show the Case 7 output.** Add `scripts/case7.ts` that loads the dataset, runs the Case 7 call and prints `text`. Run `pnpm tsx scripts/case7.ts | head -20` and paste the output into the Linear issue.
-- [ ] **Step 6: Commit** `feat(server): compare_counties tool (BWDP-n)`.
+- [ ] **Step 6: Commit** `feat(server): compare_counties tool (MOO-1009)`.
 
 ---
 
 ### Task 10: `calculate_gap`
+
+**Linear:** MOO-1010
 
 **Files:** Create `src/core/gap.ts`, `src/server/tools/calculate-gap.ts`. Test `tests/core/gap.test.ts`, `tests/tools/calculate-gap.test.ts`.
 
@@ -662,11 +682,13 @@ test("published measure is declined with a pointer", () => {
 - [ ] **Step 2: Run** `pnpm vitest run tests/core/gap.test.ts tests/tools/calculate-gap.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Text: headline, table `Target | Their rate | More Black <of> needed`, `sourceLines`, the two caveats, `dataLine`.
 - [ ] **Step 4: Run** again. Expected: 7 passed.
-- [ ] **Step 5: Commit** `feat(server): calculate_gap tool (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(server): calculate_gap tool (MOO-1010)`.
 
 ---
 
 ### Task 11: `find_help` and `find_business_support`
+
+**Linear:** MOO-1011
 
 **Files:** Create `src/core/programs.ts`, `src/server/tools/find-help.ts`, `src/server/tools/find-business-support.ts`. Test `tests/tools/programs.test.ts`.
 
@@ -720,11 +742,13 @@ test("find_help with a county says programs are statewide", () => {
 - [ ] **Step 2: Run** `pnpm vitest run tests/tools/programs.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** again. Expected: 6 passed.
-- [ ] **Step 5: Commit** `feat(server): find_help and find_business_support tools (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(server): find_help and find_business_support tools (MOO-1011)`.
 
 ---
 
 ### Task 12: `search_sources`, `get_source`, `get_data_status`, `search_library`
+
+**Linear:** MOO-1012
 
 **Files:** Create `src/core/sources.ts`, four files in `src/server/tools/`. Test `tests/tools/sources.test.ts`.
 
@@ -782,11 +806,13 @@ test("library search by kind", () => {
 - [ ] **Step 2: Run** `pnpm vitest run tests/tools/sources.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** again. Expected: 7 passed.
-- [ ] **Step 5: Commit** `feat(server): source search, source detail, data status and library search tools (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(server): source search, source detail, data status and library search tools (MOO-1012)`.
 
 ---
 
 ### Task 13: `search_clinical_trials`
+
+**Linear:** MOO-1013
 
 **Files:** Create `src/core/trials.ts`, `src/server/tools/search-clinical-trials.ts`. Test `tests/tools/trials.test.ts`.
 
@@ -827,11 +853,13 @@ If "sickle cell" matches nothing in Milwaukee in the data, use the first conditi
 - [ ] **Step 2: Run** `pnpm vitest run tests/tools/trials.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** again. Expected: 4 passed.
-- [ ] **Step 5: Commit** `feat(server): search_clinical_trials tool (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(server): search_clinical_trials tool (MOO-1013)`.
 
 ---
 
 ### Task 14: `get_topic_brief`
+
+**Linear:** MOO-1014
 
 **Files:** Create `src/core/brief.ts`, `src/server/tools/get-topic-brief.ts`. Test `tests/tools/topic-brief.test.ts`.
 
@@ -876,11 +904,13 @@ test("unknown topic", () => { expect(getTopicBrief.run(ds, { topic: "astronomy" 
 - [ ] **Step 2: Run** `pnpm vitest run tests/tools/topic-brief.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** again. Expected: 6 passed.
-- [ ] **Step 5: Commit** `feat(server): get_topic_brief tool (BWDP-n)`.
+- [ ] **Step 5: Commit** `feat(server): get_topic_brief tool (MOO-1014)`.
 
 ---
 
 ### Task 15: Prompts and resources
+
+**Linear:** MOO-1015
 
 **Files:** Create `src/server/prompts.ts`, `src/server/resources.ts`; call both from `createServer`. Test `tests/server/prompts-resources.test.ts`.
 
@@ -922,11 +952,13 @@ test("about says unofficial", () => { expect(readResource(ds, "bwdp://about")![1
 - [ ] **Step 3: Run** `pnpm vitest run tests/server/prompts-resources.test.ts`. Expected: FAIL.
 - [ ] **Step 4: Implement.**
 - [ ] **Step 5: Run** again. Expected: 6 passed.
-- [ ] **Step 6: Commit** `feat(server): prompts and resources (BWDP-n)`.
+- [ ] **Step 6: Commit** `feat(server): prompts and resources (MOO-1015)`.
 
 ---
 
 ### Task 16: stdio, HTTP, health check, rate limit
+
+**Linear:** MOO-1016
 
 **Files:** Create `src/server/http.ts`, `src/main.ts`, `tests/helpers/http.ts`. Test `tests/server/http.test.ts`, `tests/contract.test.ts`. Modify `package.json` (scripts `dev`: `tsx watch src/main.ts`, `start`: `tsx src/main.ts`, `build`: `tsc -p tsconfig.json`).
 
@@ -1010,11 +1042,13 @@ If the SDK reports schema-validation failures as a protocol error instead of `is
 - [ ] **Step 4: Implement.**
 - [ ] **Step 5: Run** again, then `pnpm check`. Expected: pass.
 - [ ] **Step 6: Try it for real.** Run `pnpm start -- --stdio` under the MCP Inspector (`npx @modelcontextprotocol/inspector pnpm start -- --stdio`), list tools, call `get_measure` with `{"measures":["own"],"places":["state"]}`. Then `pnpm dev` and `curl -s localhost:3001/healthz`. Paste both outputs into the Linear issue.
-- [ ] **Step 7: Commit** `feat(server): stdio and HTTP transports, health check and rate limit (BWDP-n)`.
+- [ ] **Step 7: Commit** `feat(server): stdio and HTTP transports, health check and rate limit (MOO-1016)`.
 
 ---
 
 ### Task 17: Golden questions, demo moments, README
+
+**Linear:** MOO-1017
 
 **Files:** Create `tests/golden-questions.yaml`, `tests/golden.test.ts`, `tests/demo.test.ts`, `README.md`. Modify `package.json` (dev dependency `yaml`, exact pin).
 
@@ -1055,7 +1089,7 @@ README: what this is (two sentences plus `UNOFFICIAL`), the 13 tools in a table,
 - [ ] **Step 4: PRD Case 7.** Run `pnpm tsx scripts/case7.ts` and show the full output: 72 county rows with rate and margin, source line, caveats.
 - [ ] **Step 5: Reviews.** Run `superpowers:requesting-code-review` on the stage diff, then the `spec-reviewer` subagent against TECH_SPEC sections 5, 7, 8, 10, 11, then the `source-verifier` subagent on the 18 fixed golden figures. Fix what they find; paste the three verdicts into the Linear issue.
 - [ ] **Step 6: Run** `pnpm check && pnpm audit:sources`. Expected: both exit 0.
-- [ ] **Step 7: Commit** `test: golden questions and demo moments; docs: README (BWDP-n)`.
+- [ ] **Step 7: Commit** `test: golden questions and demo moments; docs: README (MOO-1017)`.
 
 ## Stage exit
 
@@ -1066,4 +1100,4 @@ Show, with output: `pnpm check`; `pnpm audit:sources`; `pnpm tsx scripts/case7.t
 - `query_source` (tool 12) and any network call: S4.
 - Views, `_meta.ui`, the server icon: S3.
 - Dockerfile, CI workflow, the Coolify app: S2.
-- The site's per-measure footnotes kept in its page code: follow-up issue.
+- The site's per-measure footnotes kept in its page code: MOO-1018.
