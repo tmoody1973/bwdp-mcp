@@ -1,0 +1,135 @@
+/**
+ * `pnpm audit:sources`: checks the committed source registry and every figure's
+ * source pointer. Offline: it never opens a link.
+ *
+ * Not checked: the spec's `reportsBlackSeparately` field (the site does not publish it);
+ * the live-endpoint allowlist is added with src/live/registry.ts in stage S4.
+ */
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { Bwdp } from "../src/data/schema.js";
+import type { LibraryEntry, SourceRecord, SourcesFile } from "../src/data/source-schema.js";
+import { CITE_ONLY_LISTS, CITE_ONLY_TABLES } from "./lib/cite-only.js";
+
+const EXPECTED_TRACKED = 47;
+const EXPECTED_LIBRARY = 278;
+const EXPECTED_MODES = { live: 9, bulk: 21, manual: 17 } as const;
+const CITE_ONLY_IDS: readonly string[] = ["pew-religious-landscape", "williams-institute"];
+const CITATION_FIELDS: readonly string[] = ["t", "y", "s", "u"];
+
+const blank = (value: unknown): boolean => typeof value !== "string" || value.trim() === "";
+
+function isWebLink(value: string | undefined): boolean {
+  const url = URL.parse(value ?? "");
+  return url?.protocol === "https:" || url?.protocol === "http:";
+}
+
+function countProblems({ tracked, library }: SourcesFile): string[] {
+  const problems: string[] = [];
+  if (tracked.length !== EXPECTED_TRACKED)
+    problems.push(`expected ${EXPECTED_TRACKED} tracked sources, found ${tracked.length}`);
+  if (library.length !== EXPECTED_LIBRARY)
+    problems.push(`expected ${EXPECTED_LIBRARY} library entries, found ${library.length}`);
+  for (const [mode, expected] of Object.entries(EXPECTED_MODES)) {
+    const found = tracked.filter((t) => t.accessMode === mode).length;
+    if (found !== expected)
+      problems.push(`expected ${expected} "${mode}" tracked sources, found ${found}`);
+  }
+  return problems;
+}
+
+function duplicateIdProblems({ tracked, library }: SourcesFile): string[] {
+  const ids = [...tracked, ...library].map((s) => s.id);
+  const repeated = new Set(ids.filter((id, i) => ids.indexOf(id) !== i));
+  return [...repeated].map((id) => `id "${id}" is used by more than one source`);
+}
+
+function trackedProblems(source: SourceRecord): string[] {
+  const who = `tracked source "${source.id}"`;
+  const citeOnly = CITE_ONLY_IDS.includes(source.id);
+  const marked = source.license === "cite-only";
+  const rules: ReadonlyArray<readonly [boolean, string]> = [
+    [blank(source.name), "has no name"],
+    [!isWebLink(source.pageUrl), "has no web link (http or https)"],
+    [blank(source.connector), "has no connector (how it gets loaded)"],
+    [blank(source.newestData), "does not say how new its data is"],
+    [blank(source.cadence), "does not say how often it updates"],
+    [citeOnly && !marked, "must be marked cite-only"],
+    [!citeOnly && marked, "is marked cite-only but is not on the cite-only list"],
+  ];
+  return rules.filter(([broken]) => broken).map(([, what]) => `${who} ${what}`);
+}
+
+function libraryProblems(entry: LibraryEntry): string[] {
+  const who = `library entry "${entry.id}"`;
+  return [
+    ...(blank(entry.n) ? [`${who} has no name`] : []),
+    ...(isWebLink(entry.u) ? [] : [`${who} has no web link (http or https)`]),
+  ];
+}
+
+function pointerProblems(who: string, sourceId: string, tracked: ReadonlySet<string>): string[] {
+  if (CITE_ONLY_IDS.includes(sourceId))
+    return [`${who} uses cite-only source "${sourceId}"; we may link to it but not show its figures`];
+  return tracked.has(sourceId) ? [] : [`${who} points at "${sourceId}", which is not a tracked source`];
+}
+
+function figureProblems(s: SourcesFile, bwdp: Bwdp): string[] {
+  const tracked = new Set(s.tracked.map((t) => t.id));
+  return [
+    ...bwdp.published.flatMap((p, i) =>
+      pointerProblems(`published row ${i + 1} ("${p.t}", ${p.place})`, p.sourceId, tracked),
+    ),
+    ...bwdp.measures.flatMap((m) => pointerProblems(`measure "${m.id}"`, m.sourceId, tracked)),
+  ];
+}
+
+/** Cite-only tables may hold titles and links only; cite-only list blocks hold no rows. */
+function citeOnlyProblems(bwdp: Bwdp): string[] {
+  const tables = CITE_ONLY_TABLES.flatMap((key) =>
+    bwdp.tables[key].flatMap((row, i) =>
+      Object.keys(row)
+        .filter((field) => !CITATION_FIELDS.includes(field))
+        .map(
+          (field) =>
+            `table "${key}" row ${i + 1} ("${row.t}") keeps a figure from a cite-only source (field "${field}")`,
+        ),
+    ),
+  );
+  const lists = CITE_ONLY_LISTS.flatMap((key) =>
+    bwdp.lists.sections[key]
+      .filter((block) => block.rows.length > 0)
+      .map((block) => `list "${key}" block "${block.title}" keeps rows from a cite-only source; it must have none`),
+  );
+  return [...tables, ...lists];
+}
+
+/** Every problem found, in plain words. Empty when clean. */
+export function auditSources(s: SourcesFile, bwdp: Bwdp): string[] {
+  return [
+    ...countProblems(s),
+    ...duplicateIdProblems(s),
+    ...s.tracked.flatMap(trackedProblems),
+    ...s.library.flatMap(libraryProblems),
+    ...figureProblems(s, bwdp),
+    ...citeOnlyProblems(bwdp),
+  ];
+}
+
+export function auditReport(s: SourcesFile, bwdp: Bwdp): { lines: string[]; code: 0 | 1 } {
+  const problems = auditSources(s, bwdp);
+  if (problems.length > 0) return { lines: problems, code: 1 };
+  const ok = `audit:sources OK: ${s.tracked.length} tracked, ${s.library.length} library, ${bwdp.published.length} published rows linked`;
+  return { lines: [ok], code: 0 };
+}
+
+const readData = (name: string): unknown =>
+  JSON.parse(readFileSync(new URL(`../data/${name}`, import.meta.url), "utf8"));
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // Read unparsed on purpose: the audit names the broken record, a schema error would not.
+  const report = auditReport(readData("sources.json") as SourcesFile, readData("bwdp.json") as Bwdp);
+  const out = report.code === 0 ? process.stdout : process.stderr;
+  out.write(`${report.lines.join("\n")}\n`);
+  process.exitCode = report.code;
+}
