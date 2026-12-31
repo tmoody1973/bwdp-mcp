@@ -10,7 +10,7 @@ import {
 } from "../envelope.js";
 import type { ToolDef } from "./tool-def.js";
 
-const inputSchema = z.object({
+const inputSchema = z.strictObject({
   measures: z.array(z.string()).min(1).max(5),
   places: z.array(z.string()).min(1).max(5),
   groups: z.array(z.enum(["black", "prior", "all", "hispanic", "asian", "white", "us"])).optional(),
