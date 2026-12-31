@@ -296,7 +296,7 @@ type NormalizedRecord = {
 
 - `placeId` exists in the catalog; `measureId` exists and its `sourceId` equals `sourceIds`.
 - Rates are between 0 and 1 (income is > 0). `m >= 0`. If `n` is present, `n >= 0`.
-- If `n < 100`, `q` is at least `care`.
+- Connectors do not compute reliability (`q`); the site publishes it.
 - The value differs from the snapshot by less than 5× the margin of error, or the job flags it as a `change-detected` event. Large jumps without a period change open a Linear issue.
 - Every record carries `period` and `source.url`.
 
@@ -477,6 +477,8 @@ type EnvelopeValue = {
   margin: number | null; reliability: "ok" | "care" | "low" | "unflagged"; base: number | null;
   source: { id: string; name: string; url: string; table?: string; period: string;
             lastIngested: string; ingestKind: "site-copy" | "connector" };
+  check?: { outcome: "match" | "value-differs" | "margin-differs" | "census-has-none"; checkedAt: string;
+            census?: { value: number; margin: number | null } };
 };
 type Cell = string | { t: string; u: string };   // a cell is text, or a link
 type Envelope = {
@@ -496,6 +498,8 @@ type Envelope = {
   isForecast: false;
 };
 ```
+
+`check` is on a value only when the scheduled source check (`data/checks.json`) has a result for exactly that figure: a Black current or prior figure of a Census core measure whose value, margin and period are still the ones the check compared. Other values have no `check` key. When an answer holds at least one compared figure (`match`, `value-differs`, `margin-differs`), one line under the sources says on what date and how many match, then, for each that differs, names the measure, place and period and gives the site's figure and the Census Bureau's (or both margins of error); past 15 it gives a count. `check.census` carries the same Census figures, only where the two differ. The figure served is always the site's.
 
 ### 7.4 Tool annotations
 
@@ -703,7 +707,7 @@ Resource templates: `bwdp://catalog`, `bwdp://topics/{id}`, `bwdp://places/{fips
 
 **Licenses.** `cite-only` sources (Pew, UCLA Williams Institute, 2020 U.S. Religion Census) are never copied into the snapshot. The registry keeps a short description and a link. The committed site extract, `tests/fixtures/site-D.json`, has the cite-only tables (`faith`, `lgbtq`) and the faith list rows reduced the same way. `data/raw/` stays ignored.
 
-**Honest date labels.** Until a connector has fetched a source itself, `lastIngested` is the date the value was copied from the site, and text output says "copied from the site on <date>", never "verified" or "checked".
+**Honest date labels.** Until a connector has fetched a source itself, `lastIngested` is the date the value was copied from the site, and text output says "copied from the site on <date>", never "verified" or "checked". "Checked" may be said only of a figure a connector has itself fetched and compared, and always with the date of that comparison (section 7.3).
 
 **No user data.** Tools do not log prompts. Request logs record tool name, duration, and byte size only.
 

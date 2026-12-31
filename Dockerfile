@@ -29,8 +29,8 @@ ENV GIT_COMMIT=$GIT_COMMIT
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
-# The three generated files only. data/raw (the downloaded page) stays out.
-COPY data/bwdp.json data/sources.json data/build.json ./data/
+# The four generated files only. data/raw (the downloaded page) stays out.
+COPY data/bwdp.json data/sources.json data/build.json data/checks.json ./data/
 # `node` is the unprivileged user the base image ships with.
 USER node
 EXPOSE 3001

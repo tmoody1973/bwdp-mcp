@@ -97,14 +97,58 @@ export function sourceRefs(values: EnvelopeValue[]): string[] {
   return values.map((value) => sources.get(sourceKey(value))!.ref);
 }
 
+/** Past this many, naming each difference would push a long answer over its size budget. */
+const MAX_NAMED = 15;
+
+/** Both figures, written as the answer's table writes them. */
+function differenceSentence(v: EnvelopeValue): string {
+  const { outcome, census } = v.check!;
+  const margin = outcome === "margin-differs";
+  const ours = margin ? formatMargin(v.margin, v.unit) : v.display;
+  const theirs = margin
+    ? (census!.margin === null ? "none" : formatMargin(census!.margin, v.unit))
+    : formatValue(census!.value, v.unit);
+  const hidden = ours === theirs ? " (they differ only past the digits shown)" : "";
+  const [shows, above] = margin
+    ? [`the site's margin of error is ${ours}`, "figures above are"] : [`the site shows ${ours}`, "figure above is"];
+  return `For ${v.measureTitle} in ${v.placeName} (${v.source.period}), ${shows} and the Census Bureau's data `
+    + `gives ${theirs}${hidden}; the ${above} the site's.`;
+}
+
+/**
+ * One line saying how the answer's compared figures fared, or nothing when none was compared. A figure the
+ * Census publishes none for was looked up but not compared, so it is not counted.
+ */
+function checkedLines(values: EnvelopeValue[]): string[] {
+  const compared = [...new Map(values
+    .filter((v) => v.check && (v.check.outcome === "match" || v.check.census))
+    .map((v) => [JSON.stringify([v.placeId, v.measureId, v.group]), v] as const)).values()];
+  const [first] = compared;
+  if (!first) return [];
+  const total = compared.length;
+  const differing = compared.filter((v) => v.check!.census);
+  const [noun, verb] = total === 1
+    ? ["Census survey figure for Black residents", "matches"] : ["Census survey figures for Black residents", "match"];
+  const count = differing.length > 0
+    ? `${total - differing.length} of ${total === 1 ? "" : "the "}${total} ${noun} here ${verb}.`
+    : `the ${total === 1 ? "" : `${total} `}${noun} here ${verb}.`;
+  const sentences = differing.slice(0, MAX_NAMED).map(differenceSentence);
+  const rest = differing.length - sentences.length;
+  if (rest > 0) sentences.push(`${rest} more differ in the same way or in their margin of error; `
+    + "structuredContent.values marks each one.");
+  return [[`Checked against the Census Bureau's own data on ${day(first.check!.checkedAt)}: ${count}`,
+    ...sentences].join(" ")];
+}
+
 /** Numbered to match the Source column of figureTable when both get the same values. */
 export function sourceLines(values: EnvelopeValue[]): string[] {
-  return [...numberSources(values).values()].map(({ ref, source, urls }) => {
+  const lines = [...numberSources(values).values()].map(({ ref, source, urls }) => {
     const table = source.table ? `, table ${source.table}` : "";
     const line = `${ref} Source: ${source.name}, ${source.period}${table}. ${source.url} `
       + `(copied from the site on ${day(source.lastIngested)})`;
     return urls.size > 1 ? line + OTHER_LINKS : line;
   });
+  return [...lines, ...checkedLines(values)];
 }
 
 export function dataLine(ds: Dataset): string {

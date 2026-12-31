@@ -1,6 +1,6 @@
 /** The one place that turns a (place, measure) pair into cited values. */
 import type { MeasureRef } from "../data/catalog.js";
-import type { Dataset, Measure, Place, PublishedRow } from "../data/load.js";
+import { checkKey, type Dataset, type Measure, type Place, type PublishedRow } from "../data/load.js";
 import { ACS_CORE_ID, HMDA_ID } from "../data/schema.js";
 import { cleanSourceText } from "../server/envelope.js";
 import { NOT_AVAILABLE, formatValue } from "./format.js";
@@ -15,7 +15,7 @@ const OTHER_GROUPS: ReadonlySet<Group> = new Set<Group>(["all", "hispanic", "asi
 
 const PLACE_KEYS = { black: "b", prior: "pb", all: "all", hispanic: "h", asian: "a", white: "w", us: "us" } as const;
 
-type Figure = Pick<EnvelopeValue, "value" | "margin" | "reliability" | "base" | "source">;
+type Figure = Pick<EnvelopeValue, "value" | "margin" | "reliability" | "base" | "source" | "check">;
 
 /** A `low` value is a placeholder in the data, so it is withheld rather than printed. */
 function toValue(place: Place, m: MeasureRef, group: Group, figure: Figure): EnvelopeValue {
@@ -84,11 +84,14 @@ function placeValues(ds: Dataset, place: Place, m: MeasureRef, groups: Group[]):
   const figures = place.m[m.id];
   if (!measure || !figures) return [];
   return groups.flatMap((group) => {
-    const stored = figures[PLACE_KEYS[group]];
+    const key = PLACE_KEYS[group];
+    const stored = figures[key];
     if (!stored) return [];
+    const check = key === "b" || key === "pb" ? ds.checks.get(checkKey(place.id, m.id, key)) : undefined;
     return [toValue(place, m, group, {
       value: stored.v, margin: stored.m, reliability: stored.q, base: stored.n ?? null,
       source: placeSource(ds, place, measure, group),
+      ...(check ? { check } : {}),
     })];
   });
 }
