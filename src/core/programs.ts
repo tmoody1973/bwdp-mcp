@@ -34,17 +34,32 @@ function checkedLine(checked: string, now: Date): string {
 
 const tokens = (text: string): string[] => text.toLowerCase().replace(/['\u2019]/g, "").match(/[\p{L}\p{N}]+/gu) ?? [];
 
+/** Filler only, never topic words: these are dropped from a request before matching. */
+export const FILLER_WORDS: ReadonlySet<string> = new Set([
+  "need", "needs", "help", "with", "the", "for", "and", "find", "want", "get", "some", "how", "can", "where",
+  "looking", "please", "any", "about", "our", "you", "your",
+]);
+const MIN_WORD = 3;
+const MIN_PREFIX = 4;
+
+export const searchWords = (request: string): string[] =>
+  tokens(request).filter((word) => word.length >= MIN_WORD && !FILLER_WORDS.has(word));
+
 /**
- * Literal matching of the person's words against the record's own text. A word matches where a word starts,
- * or as two or three neighbouring words run together ("childcare" for "child care").
+ * Literal matching of the person's words against the record's own text. A word matches the same word, its
+ * plural, or (from four letters) the start of a longer one; neighbouring words run together also count
+ * ("childcare" for "child care"). So "car" never finds "careers".
  */
 function matches(fields: string[], request: string): boolean {
   const split = fields.map(tokens);
-  const starts = split.flat();
+  const found = split.flat();
   const joined = new Set(split.flatMap((words) =>
     words.flatMap((_, i) => [words.slice(i, i + 2).join(""), words.slice(i, i + 3).join("")])));
-  const has = (word: string): boolean => starts.some((s) => s.startsWith(word)) || joined.has(word) || joined.has(`${word}s`);
-  const words = tokens(request);
+  const forms = (word: string): string[] => [word, `${word}s`, `${word}es`];
+  const has = (word: string): boolean =>
+    found.some((f) => forms(word).includes(f) || (word.length >= MIN_PREFIX && f.startsWith(word)))
+    || forms(word).some((form) => joined.has(form));
+  const words = searchWords(request);
   return words.length > 0 && (words.every(has) || has(words.join("")));
 }
 

@@ -18,7 +18,7 @@ type Listing = {
   always?: string;
   /** How the programs were matched. */
   matched?: string | undefined;
-  /** The last line when nothing matched. */
+  /** A line beside the needs list when nothing matched. */
   onMiss?: string;
   tables?: Table[]; grouped?: boolean; now?: Date;
 };
@@ -46,7 +46,11 @@ function programBlocks({ programs, grouped }: Listing, now: Date): string[] {
 
 function foundBlocks(listing: Listing, copied: string, now: Date): string[] {
   if (listing.programs.length === 0) {
-    return [`Needs listed: ${listing.needsListed.join(", ")}.\nCall list_catalog to see what else the data holds.`];
+    return [[
+      `Needs listed: ${listing.needsListed.join(", ")}.`,
+      listing.onMiss,
+      "Call list_catalog to see what else the data holds.",
+    ].filter(Boolean).join("\n")];
   }
   return [
     `These listings are from the Black Wisconsin Data Project site's programs list, copied from the site on ${copied}.`,
@@ -78,16 +82,17 @@ export function listingAnswer(ds: Dataset, listing: Listing): ToolOutput {
   const tables = statewide(listing.tables ?? [], place);
   const starred = tables.some((t) => t.rows.flat().some((cell) => typeof cell === "string" && cell.endsWith(" *")));
   const caveats = [
-    ...(place ? [SCOPE, `This list is not filtered to ${place.name}.`] : []),
+    ...(programs.length > 0 ? [SCOPE] : []),
+    ...(place ? [`This list is not filtered to ${place.name}.`] : []),
     ...(starred ? [STARRED, CARE_CAVEAT] : []),
   ];
   const blocks = [
     headline, always, listing.matched, ...foundBlocks(listing, copied, now),
     ...tables.map((t) => tableText(t, copied)), CONFIRM, caveats.join("\n"), dataLine(ds),
-    programs.length === 0 ? listing.onMiss : "",
   ];
   const envelope = baseEnvelope(ds, "find-help", query);
-  const stale = programs.filter((p) => isStale(p.checked, now)).map((p) => p.name);
+  // Prefixed so a program is never read as a source id.
+  const stale = [...new Set(programs.filter((p) => isStale(p.checked, now)).map((p) => `program:${p.name}`))];
   return {
     text: blocks.filter(Boolean).join("\n\n"),
     envelope: {

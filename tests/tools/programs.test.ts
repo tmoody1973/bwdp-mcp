@@ -151,6 +151,33 @@ describe("ordinary words", () => {
     expect(names("arents")).toEqual([]);
   });
 
+  test("natural phrases find what their topic word finds", () => {
+    expect(names("I need a job")).toEqual(names("job"));
+    expect(names("Where can I get some help with housing, please?")).toEqual(names("housing"));
+    expect(names("help with rent")).toEqual(names("rent"));
+  });
+
+  test("a short word matches only itself or its plural", () => {
+    const records = ds.bwdp.resources.filter((r) => names("car").includes(r.name));
+    expect(records.every((r) => /\bcars?\b/i.test(JSON.stringify(r)))).toBe(true);
+    expect(names("job")).toEqual(expect.arrayContaining(names("jobs")));
+    expect(names("hous")).toEqual(names("housing"));
+  });
+
+  test.each(["a", "I", "to", "the", "I need help with the", "   !  "])(
+    "%j leaves no word to search, so nothing matches", (need) => {
+      const o = findHelp.run(ds, { need: need.trim() || "!" });
+      expect(o.envelope.programs).toEqual([]);
+      expect(o.text).toContain("No words were left to search");
+    });
+
+  test.each([
+    ["housing", 2], ["job", 2], ["jobs", 1], ["GED", 1], ["prison", 1], ["driver license", 1],
+    ["childcare", 2], ["child care", 2],
+  ])("%s still finds %i", (need, count) => {
+    expect(names(need)).toHaveLength(count);
+  });
+
   test("childcare and child care find the same programs", () => {
     expect(names("childcare")).toEqual(names("child care"));
     expect(names("childcare")).toEqual(expect.arrayContaining(["ACCESS Wisconsin", "Wisconsin Shares"]));
@@ -168,22 +195,34 @@ describe("ordinary words", () => {
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
-  test("the answer says what was searched", () => {
-    expect(findHelp.run(ds, { need: "housing" }).text.split("\n").filter(Boolean)[2])
-      .toBe('Programs whose need, topic, name, description or "who can use it" line contains "housing".');
+  test("the answer quotes the words actually searched, on a match and on a miss", () => {
+    const line = 'Searched each program\'s need, topic, name, description and "who can use it" line for: ';
+    expect(findHelp.run(ds, { need: "I need a job" }).text).toContain(`${line}job.`);
+    expect(findHelp.run(ds, { need: "help with rent" }).text).toContain(`${line}rent.`);
   });
 
-  test("a business word points to the other tool on a miss", () => {
-    for (const need of ["loans", "contracts", "advice", "yacht repair"]) {
-      const o = findHelp.run(ds, { need });
-      if (o.envelope.programs!.length === 0) expect(o.text.endsWith(`\n${BUSINESS}`)).toBe(true);
-    }
-    expect(findHelp.run(ds, { need: "loans" }).envelope.programs).toEqual([]);
+  test("the business line sits beside the needs list, before the data line", () => {
+    const { text } = findHelp.run(ds, { need: "loans" });
+    expect(text).toMatch(new RegExp(`Needs listed: .*\\.\n${BUSINESS}`));
+    expect(text.indexOf(BUSINESS)).toBeLessThan(text.indexOf("\nData: "));
+    expect(text.split(BUSINESS)).toHaveLength(2);
+    expect(findHelp.run(ds, { need: "housing" }).text).not.toContain(BUSINESS);
   });
 
   test("the business filter stays on the site's category", () => {
     expect(findBusinessSupport.run(ds, { need: "advice" }).envelope.programs!.every((p) => p.need === "Advice")).toBe(true);
     expect(findBusinessSupport.run(ds, { need: "contracts" }).envelope.programs).toHaveLength(2);
+  });
+});
+
+describe("the scope caveat", () => {
+  test("is on every answer that lists a program, and the county line only with a place", () => {
+    for (const o of [findHelp.run(ds, {}), findHelp.run(ds, { need: "housing" }), findBusinessSupport.run(ds, {})]) {
+      expect(o.envelope.caveats).toContain(SCOPE);
+      expect(o.text).toContain(SCOPE);
+      expect(o.text).not.toContain("This list is not filtered to");
+    }
+    expect(findHelp.run(ds, { need: "yacht repair" }).envelope.caveats).not.toContain(SCOPE);
   });
 });
 
@@ -215,6 +254,8 @@ describe("a listing the site calls old", () => {
   test("is named in dataStatus.stale", () => {
     const listing = { query: {}, programs: [program], searched: "x", needsListed: [] };
     expect(listingAnswer(ds, { ...listing, now: after(182) }).envelope.dataStatus.stale).toEqual([]);
-    expect(listingAnswer(ds, { ...listing, now: after(184) }).envelope.dataStatus.stale).toEqual([program.name]);
+    expect(listingAnswer(ds, { ...listing, now: after(184) }).envelope.dataStatus.stale).toEqual([`program:${program.name}`]);
+    const twice = { ...listing, programs: [program, program], now: after(184) };
+    expect(listingAnswer(ds, twice).envelope.dataStatus.stale).toEqual([`program:${program.name}`]);
   });
 });
