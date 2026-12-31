@@ -89,4 +89,20 @@ where the source is silent, the honest value is "the source does not say".
 
 **Now believe.** "Then" in a plan is a claim to test, not a fact. A gate only works if it names the exact thing it let through, and the result is checked afterwards (the live server now reports which version it is running, and the deploy fails loudly if that is not the tested one). And a budget number is worth nothing until someone says how it is measured.
 
+## 2026-12-31: "Live" is not an instant
+
+**Expected.** Rolling back, or deploying, swaps one version for the other in a single moment, so one look at the live server tells you which version is running.
+
+**Happened.** In the rollback drill the earlier version first answered about 25 seconds after the click. Then, for a while, the two versions took turns: five readings in a row came back new, old, new, new, old. The host starts the new copy before it stops the old one, so visitors never see a gap. It ended by itself. The check that confirms a deploy asked once and believed the first matching answer, so it could have passed while the old version was still answering half the visitors.
+
+**Now believe.** A deploy is a stretch of time with two versions in it, not a switch. A check on "what is live" has to see the same answer several times running. The deploy check now needs six in a row. We only learned this because the drill was run on purpose, on a day when nothing depended on the server.
+
+## 2026-12-31: Rehearse the path, because the platform has rules the plan never met
+
+**Expected.** The nightly job would open a pull request when the site's data changed, the tests would run on it like on any other, and a person would read the result and merge.
+
+**Happened.** A rehearsal run opened the pull request, and the tests did not run. GitHub holds them on anything opened by automation until a person approves, so that automation cannot start more automation. The plan's workaround, starting the tests a second way, ran them but did not count towards the required check. One press of "Approve and run workflows" released the real ones.
+
+**Now believe.** A path that has never run end to end has a surprise in it, and the surprise is usually a rule of the platform, not a bug in our code. Rehearse with a harmless case before the real one arrives. When a step has to be done by a person, write that step into the thing the person will be looking at; the nightly pull request now says what to press.
+
 ## In my words

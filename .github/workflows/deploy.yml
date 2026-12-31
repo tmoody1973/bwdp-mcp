@@ -66,13 +66,17 @@ jobs:
           TIP: ${{ steps.gate.outputs.tip }}
         run: |
           WANT=${TIP:0:7}
-          for _ in $(seq 1 60); do
+          STREAK=0
+          # Coolify starts the new container before it stops the old one, so for a while both answer.
+          # One matching answer proves little; six in a row means the old one has gone.
+          for _ in $(seq 1 120); do
             LIVE_COMMIT=$(curl --silent --max-time 10 "$LIVE/healthz" | jq -r '.commit // empty' || true)
-            if [ "$LIVE_COMMIT" = "$WANT" ]; then
-              echo "Live server is running $WANT."
+            if [ "$LIVE_COMMIT" = "$WANT" ]; then STREAK=$((STREAK + 1)); else STREAK=0; fi
+            if [ "$STREAK" -ge 6 ]; then
+              echo "Live server answered $WANT six times in a row."
               exit 0
             fi
-            sleep 10
+            sleep 5
           done
           echo "::error::After 10 minutes the live server reports '$LIVE_COMMIT', not the tested commit $WANT."
           exit 1
