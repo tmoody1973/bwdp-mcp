@@ -12,6 +12,7 @@ import { runExtract } from "../scripts/extract-site-data.js";
 import type { BuildFile } from "../src/data/schema.js";
 import type { SiteData } from "../src/data/site-schema.js";
 import type { SourcesFile } from "../src/data/source-schema.js";
+import { pageWith } from "./helpers/page.js";
 
 const read = (relative: string) => readFileSync(new URL(`../${relative}`, import.meta.url), "utf8");
 const fixture = JSON.parse(read("tests/fixtures/site-D.json")) as SiteData;
@@ -76,7 +77,7 @@ describe("parity with the site copy", () => {
   test("regenerating from the fixture gives the committed data files", () => {
     const outDir = mkdtempSync(join(tmpdir(), "bwdp-parity-"));
     runExtract({
-      html: `<script>const D=${JSON.stringify(fixture)};</script>`,
+      html: pageWith(fixture),
       outDir,
       fixturePath: join(outDir, "site-D.json"),
       copiedAt: build.copiedAt,

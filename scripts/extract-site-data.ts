@@ -1,6 +1,6 @@
 /**
  * pnpm extract          read data/raw/index.html, write data/{bwdp,sources,build}.json
- *                       and tests/fixtures/site-D.json
+ *                       and tests/fixtures/{site-D.json,site-notes.html}
  * pnpm extract --fetch  download the page first
  */
 import { createHash } from "node:crypto";
@@ -8,12 +8,13 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { z } from "zod";
-import { Bwdp, BuildFile, UNOFFICIAL } from "../src/data/schema.js";
+import { Bwdp, BuildFile, UNOFFICIAL, type PageNotes } from "../src/data/schema.js";
 import { SiteD, type SiteData } from "../src/data/site-schema.js";
 import { SourcesFile } from "../src/data/source-schema.js";
 import { auditSources } from "./audit-sources.js";
 import { reduceCiteOnly } from "./lib/cite-only.js";
 import { extractD } from "./lib/extract-d.js";
+import { extractNotes } from "./lib/extract-notes.js";
 import { isMain } from "./lib/is-main.js";
 import { normalizeBwdp } from "./lib/normalize.js";
 import { buildSources, makeResolver } from "./lib/sources.js";
@@ -49,10 +50,11 @@ function check<T>(label: string, schema: z.ZodType<T>, value: T): T {
 }
 
 /** Everything is built and validated here, before anything is written. */
-function buildOutputs(site: SiteData, copiedAt: string) {
+function buildOutputs(site: SiteData, pageNotes: PageNotes, copiedAt: string) {
   const reduced = reduceCiteOnly(site);
   const resolve = makeResolver(reduced);
-  const data = check("bwdp.json", Bwdp, normalizeBwdp(reduced, (row) => resolve(row)));
+  const figures = normalizeBwdp(reduced, (row) => resolve(row));
+  const data = check("bwdp.json", Bwdp, { ...figures, pageNotes });
   const sources = check("sources.json", SourcesFile, buildSources(reduced, copiedAt));
   const problems = auditSources(sources, data);
   if (problems.length > 0) throw notUpdated("The source audit failed", problems);
@@ -86,11 +88,14 @@ interface ExtractOptions {
 export function runExtract({ html, outDir, fixturePath, copiedAt }: ExtractOptions): BuildFile {
   // SiteD's output is what gets written: the fixture and data keep its key order.
   const site = parse("the page no longer matches SiteD", SiteD, extractD(html));
-  const { build, files, fixtureText } = buildOutputs(site, copiedAt);
+  const { notes, slices } = extractNotes(html);
+  const { build, files, fixtureText } = buildOutputs(site, notes, copiedAt);
   mkdirSync(outDir, { recursive: true });
   for (const [name, text] of Object.entries(files)) writeFileSync(join(outDir, name), text);
   mkdirSync(dirname(fixturePath), { recursive: true });
   writeFileSync(fixturePath, fixtureText);
+  // Beside it: the page's lines the notes came from, so tests can read them without the page.
+  writeFileSync(join(dirname(fixturePath), "site-notes.html"), slices);
   return build;
 }
 
