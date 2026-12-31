@@ -1,0 +1,10 @@
+# Everything is excluded, then only what the image build reads is let back in.
+*
+!package.json
+!pnpm-lock.yaml
+!tsconfig.json
+!tsconfig.build.json
+!src
+!data/bwdp.json
+!data/sources.json
+!data/build.json

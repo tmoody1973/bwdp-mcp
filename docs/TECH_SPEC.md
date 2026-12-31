@@ -735,7 +735,7 @@ Golden-question example:
 
 **Deploys.** GitHub Actions runs `pnpm check` and `pnpm audit:sources`, and only on success triggers the Coolify deploy. Coolify's own "deploy on every push" stays off. Rollback is Coolify's redeploy of the previous build. The app holds no state that is not in git or the image.
 
-The files in `infra/` (Caddyfile, `docker-compose.yml`, `deploy.sh`, the deploy workflow, and the server runbook) remain as unused reference. They are not the deploy path.
+The handoff's own deploy files (Caddyfile, `docker-compose.yml`, `deploy.sh`, the SSH deploy workflow, and the server runbook) were removed in S2. They were never the deploy path; they remain in git history. The image is built from the root `Dockerfile` on `node:22-alpine` and runs as the unprivileged `node` user.
 
 **Ingest.** Connector ingest runs in GitHub Actions, not on the server:
 - `ingest-live.yml` — nightly: refresh caches for `dhs-epht-asthma` and `dcf-licensed-childcare`; verify HMDA and Socrata releases by checking the newest year in each response.
