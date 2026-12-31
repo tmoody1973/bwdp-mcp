@@ -121,6 +121,120 @@ export const SiteStudy = z.tuple([
   z.string(),
 ]);
 
+export const SiteTopic = z.strictObject({
+  id: z.string(),
+  t: z.string(),
+  blurb: z.string(),
+  lead: z.string().optional(),
+  parts: z.array(z.string()).optional(),
+  skip: z.array(z.string()).optional(),
+  table: z.array(z.string()).optional(),
+  note: z.string().optional(),
+});
+
+export const SiteDiaspora = z.strictObject({
+  k: z.string(),
+  g: z.string(),
+  p: z.string(),
+  y: z.string(),
+  n: z.number(),
+  m: z.number().nullable(),
+  c: z.boolean(),
+  s: z.string(),
+  u: z.string(),
+});
+
+export const SiteCollege = z.strictObject({
+  n: z.string(),
+  b: z.number(),
+  all: z.number(),
+  year: z.string(),
+  src: z.string(),
+  u: z.string(),
+});
+
+const SiteTableRow = z.strictObject({
+  t: z.string(),
+  v: z.number(),
+  y: z.string(),
+  s: z.string(),
+  u: z.string(),
+});
+
+/** Rows whose source may be cited but not republished: `v` is stripped before commit. */
+const SiteCiteRow = SiteTableRow.partial({ v: true });
+
+export const SiteTables = z.strictObject({
+  deaths: z.array(SiteTableRow),
+  infant: z.array(SiteTableRow),
+  childcare: z.array(SiteTableRow),
+  homeless: z.array(SiteTableRow),
+  faith: z.array(SiteCiteRow),
+  lgbtq: z.array(SiteCiteRow),
+});
+
+/** [estimate, margin, flag] */
+const Estimate = z.tuple([z.number(), z.number(), z.boolean()]);
+/** [label, estimate, margin, flag] */
+const LabelledEstimate = z.tuple([z.string(), z.number(), z.number(), z.boolean()]);
+/** [number, flag] */
+const Flagged = z.tuple([z.number(), z.boolean()]);
+
+export const SiteMore = z.strictObject({
+  any: z.number(),
+  anyYear: z.string(),
+  anyLink: z.string(),
+  industry: z.array(z.tuple([z.string(), Flagged.nullable(), Flagged.nullable()])),
+  industryYear: z.string(),
+  industryLink: z.string(),
+  loans: z.array(z.tuple([z.string(), z.number(), z.number(), z.number(), z.number()])),
+  /** measure label -> birthplace label -> estimate */
+  conditions: z.record(z.string(), z.record(z.string(), Estimate)),
+  conditionsYear: z.string(),
+  conditionsLink: z.string(),
+});
+
+export const SitePeople = z.strictObject({
+  period: z.string(),
+  link: z.string(),
+  file: z.string(),
+  occ: z.array(z.tuple([z.string(), z.number(), z.number(), z.boolean(), z.number()])),
+  cow: z.array(LabelledEstimate),
+  cit: z.array(z.tuple([z.string(), Estimate, Estimate])),
+  kids: z.array(LabelledEstimate),
+  lan: z.array(LabelledEstimate),
+});
+
+const Link = z.strictObject({ t: z.string(), u: z.string() });
+
+const ListBlocks = z.array(
+  z.strictObject({
+    title: z.string(),
+    heads: z.array(z.string()),
+    rows: z.array(z.array(z.union([z.string(), Link]))),
+    note: z.string(),
+    sources: z.array(Link),
+  }),
+);
+
+export const SiteLists = z.strictObject({
+  sections: z.strictObject({
+    jobs: ListBlocks,
+    diaspora: ListBlocks,
+    families: ListBlocks,
+    childcare: ListBlocks,
+    diseases: ListBlocks,
+    trials: ListBlocks,
+    homelessness: ListBlocks,
+    faith: ListBlocks,
+    lgbtq: ListBlocks,
+    babies: ListBlocks,
+    health: ListBlocks,
+  }),
+  /** [value, year] */
+  infant: z.tuple([z.number(), z.string()]),
+});
+
 export const SiteD = z.strictObject({
   meta: z.strictObject({
     year: count,
@@ -147,14 +261,13 @@ export const SiteD = z.strictObject({
     cities: z.array(z.string()),
     studies: z.array(SiteStudy),
   }),
-  // Typed from the real page in Task 4 (MOO-995).
-  topics: z.unknown(),
-  diaspora: z.unknown(),
-  colleges: z.unknown(),
-  tables: z.unknown(),
-  more: z.unknown(),
-  people: z.unknown(),
-  lists: z.unknown(),
+  topics: z.array(SiteTopic),
+  diaspora: z.array(SiteDiaspora),
+  colleges: z.array(SiteCollege),
+  tables: SiteTables,
+  more: SiteMore,
+  people: SitePeople,
+  lists: SiteLists,
 });
 
 export type SiteData = z.infer<typeof SiteD>;
