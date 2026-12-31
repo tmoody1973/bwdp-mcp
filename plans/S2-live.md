@@ -6,7 +6,7 @@
 
 **Architecture:** GitHub runs the checks on every change. When they pass on `main`, GitHub calls one Coolify web address that tells Coolify to build the `Dockerfile` and release it behind Traefik, the box's front door. Nothing is installed on the box by hand, and Coolify's own "deploy on every push" stays off.
 
-**Tech Stack:** GitHub Actions, Docker (`node:22-slim`), Coolify 4.7.13, Traefik 3.6, Let's Encrypt. Server code is unchanged in shape: `@modelcontextprotocol/server` 2.6.0, `/node` 2.1.3, `/express` 2.0.3, Express 5.3.0.
+**Tech Stack:** GitHub Actions, Docker (`node:22-alpine`), Coolify 4.7.13, Traefik 3.6, Let's Encrypt. Server code is unchanged in shape: `@modelcontextprotocol/server` 2.6.0, `/node` 2.1.3, `/express` 2.0.3, Express 5.3.0.
 
 **Spec:** `docs/DESIGN_NOTES.md` (sections on hosting and stages; it wins), `docs/TECH_SPEC.md` 7.1 "Deferred to S2" and section 14, `docs/PRD.md` section 12.
 
@@ -82,7 +82,7 @@
 **Files:** Modify `Dockerfile`. Create `.dockerignore`. Delete `deploy/Caddyfile`, `deploy/docker-compose.yml`, `deploy/deploy.sh`, `deploy/.env.example`, `infra/`, and the SSH steps in `.github/workflows/deploy.yml` (DESIGN_NOTES: these are replaced by Coolify).
 
 - [ ] **Step 1:** `.dockerignore` excludes `.git`, `node_modules`, `tests`, `docs`, `plans`, `.claude`, `.github`, `data/raw`, and every dot-folder of local tools.
-- [ ] **Step 2:** `Dockerfile`: multi-stage on `node:22-slim`; production dependencies only in the final stage; copies `dist/` and the three generated files under `data/` (not `data/raw`); runs as a non-root user; `ARG GIT_COMMIT` passed to the process; `HEALTHCHECK` on `/healthz`; `CMD ["node","dist/main.js"]`.
+- [ ] **Step 2:** `Dockerfile`: multi-stage on `node:22-alpine` (measured: 195 MB unpacked against about 300 MB on `node:22-slim`; every runtime dependency is plain JavaScript, so the smaller base costs nothing); production dependencies only in the final stage; copies `dist/` and the three generated files under `data/` (not `data/raw`); runs as a non-root user; `ARG GIT_COMMIT` passed to the process; `HEALTHCHECK` on `/healthz`; `CMD ["node","dist/main.js"]`.
 - [ ] **Step 3:** With Docker running locally: `docker build -t bwdp-mcp:test .` Expected: succeeds; `docker image ls` shows under 200 MB.
 - [ ] **Step 4:** `docker run --rm -d -p 127.0.0.1:3901:3001 --memory 512m -e NODE_ENV=production -e PUBLIC_SERVER_URL=https://localhost:3901/mcp bwdp-mcp:test` (production refuses an `http:` public address; the local `curl` itself still uses plain HTTP), then `curl -fsS localhost:3901/healthz` and one `tools/list` through a real client. Expected: both answer; `docker inspect` shows `healthy`; the process is not root. Stop the container.
 - [ ] **Step 5:** Pull request; `check` green; merge.
