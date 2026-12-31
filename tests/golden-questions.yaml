@@ -220,7 +220,7 @@
   args: { query: "home loan", trackedOnly: true }
   expect:
     headlineIncludes: "2 source(s) match."
-    textIncludes: ["(id: hmda)", "(id: hmda-loans)", "Dates are the site's."]
+    textIncludes: ["(id: hmda)", "(id: hmda-loans)", "the copy date is when this project copied the site."]
 - id: gq-21
   q: Where do the third-grade reading figures come from?
   tool: get_source

@@ -1,7 +1,7 @@
 /** search_sources: the tracked sources first, then the research library. */
 import { z } from "zod";
 import {
-  LIBRARY_NOTE, libraryRecord, NOT_FETCHED, searchLibrary, searchTracked, sourceBlock, trackedRecord,
+  LIBRARY_NOTE, libraryRecord, NOT_FETCHED, noWordsLeft, searchLibrary, searchTracked, sourceBlock, trackedRecord,
   type SourceView,
 } from "../../core/sources.js";
 import type { ToolOutput } from "../../core/types.js";
@@ -11,6 +11,9 @@ import type { ToolDef } from "./tool-def.js";
 
 export const limitSchema = z.number().int().min(1).max(50).optional();
 export const DEFAULT_LIMIT = 20;
+export const NO_WORDS = "No words were left to search: words under 3 letters and filler words are ignored.";
+export const MATCHING = "A word matches itself, its plural, or (from four letters) the start of a longer word; "
+  + "words under 3 letters and filler words are ignored.";
 
 const inputSchema = z.strictObject({
   query: z.string().optional(),
@@ -23,9 +26,10 @@ const inputSchema = z.strictObject({
 /** The answer both searches give: the total, what was searched, one block per record shown. */
 export function searchOutput(
   ds: Dataset, query: Record<string, unknown>, found: SourceView[], limit: number, searched: string,
+  total = `${found.length} source(s) match.`,
 ): ToolOutput {
   const shown = found.slice(0, limit);
-  const headline = `${found.length} source(s) match.`
+  const headline = total
     + (found.length > shown.length ? ` Showing the first ${shown.length}.` : "");
   const caveats = [
     ...(shown.some((r) => r.tracked) ? [NOT_FETCHED] : []),
@@ -50,8 +54,8 @@ export const searchSources: ToolDef<typeof inputSchema> = {
   name: "search_sources",
   title: "Search data sources",
   description: "Searches the 47 sources behind the site's figures, and optionally the 278-entry research library, "
-    + "by words, topic or how the data is obtained. Words match where a word starts, in a source's name and what it "
-    + `gives (library entries: name, description and publisher). ${SOURCE_DATA_NOTE}`,
+    + "by words, topic or how the data is obtained, in a source's name and what it gives (library entries: name, "
+    + `description and publisher). ${MATCHING} ${SOURCE_DATA_NOTE}`,
   inputSchema,
   run(ds, input) {
     const { query, topics, accessMode, trackedOnly = false, limit = DEFAULT_LIMIT } = input;
@@ -66,6 +70,13 @@ export const searchSources: ToolDef<typeof inputSchema> = {
     const where = `Searched the name and "what it gives" of the ${ds.sources.tracked.length} tracked sources`
       + (trackedOnly ? "" : `, and the name, description and publisher of the ${ds.sources.library.length} library entries`);
     const searched = `${where}, for ${asked({ "": query, topics, "access mode": accessMode })}.`;
-    return searchOutput(ds, { ...input, trackedOnly, limit }, [...tracked, ...library], limit, searched);
+    // With no words the tracked sources fill the first page, so the headline says how many of each there are.
+    const split = !query?.trim() && tracked.length > 0 && library.length > 0
+      ? `${tracked.length + library.length} entries: ${tracked.length} tracked sources and `
+        + `${library.length} library entries.`
+      : undefined;
+    const note = noWordsLeft(query) ? ` ${NO_WORDS}` : "";
+    return searchOutput(
+      ds, { ...input, trackedOnly, limit }, [...tracked, ...library], limit, searched + note, split);
   },
 };

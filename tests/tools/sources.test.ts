@@ -20,10 +20,33 @@ test("library follows tracked results", () => {
   expect(o.envelope.sources!.map((s) => s.tracked)).toEqual([true, true, false, false]);
 });
 
-test("words match only where a word starts", () => {
-  expect(searchTracked(ds, { query: "rent" })).toEqual([]);
-  expect(findLibrary(ds, { query: "rent" })).toEqual([]);
-  expect(searchTracked(ds, { query: "?!" })).toEqual([]);
+const libraryIds = (query: string) => findLibrary(ds, { query }).map((l) => l.id);
+const trackedIds = (query: string) => searchTracked(ds, { query }).map((s) => s.id);
+
+test.each(["rent", "car", "man"])("%s is not a shortcut into longer or unrelated words", (query) => {
+  expect([...trackedIds(query), ...libraryIds(query)]).toEqual([]);
+});
+
+test("a short word matches itself and its plural; four letters start a longer word", () => {
+  expect(libraryIds("art")).toEqual(["lib:black-arts-mke"]);
+  expect(trackedIds("asth")).toEqual(trackedIds("asthma"));
+});
+
+test.each(["a", "the", "?!", "U.S."])("%s leaves no words, so nothing matches", (query) => {
+  for (const o of [searchSources.run(ds, { query }), searchLibrary.run(ds, { query })]) {
+    expect(o.envelope.sources).toEqual([]);
+    expect(o.text).toContain("No words were left to search");
+  }
+});
+
+test("filler and short words are ignored beside real ones", () => {
+  expect(libraryIds("help with a suicide")).toEqual(libraryIds("suicide"));
+});
+
+test("childcare and child care find the same entries", () => {
+  expect(libraryIds("childcare")).toContain("lib:licensed-child-care-directory");
+  expect(libraryIds("childcare")).toEqual(libraryIds("child care"));
+  expect(trackedIds("childcare")).toEqual(trackedIds("child care"));
 });
 
 test("a topic id and its title select the same records", () => {
@@ -34,8 +57,23 @@ test("a topic id and its title select the same records", () => {
 
 test("a cut list states the total", () => {
   const o = searchSources.run(ds, {});
-  expect(o.envelope.headline).toBe("325 source(s) match. Showing the first 20.");
+  const { tracked, library } = ds.sources;
+  expect(o.envelope.headline).toBe(`${tracked.length + library.length} entries: ${tracked.length} tracked sources `
+    + `and ${library.length} library entries. Showing the first 20.`);
   expect(o.envelope.sources).toHaveLength(20);
+  expect(searchSources.run(ds, { trackedOnly: true }).envelope.headline)
+    .toBe("47 source(s) match. Showing the first 20.");
+});
+
+test("the library description claims only what the data supports", () => {
+  expect(searchLibrary.description.startsWith("Searches 278 reports, dashboards and datasets about Black Wisconsin "
+    + "that the site links to. The site also takes figures from some of them.")).toBe(true);
+  expect(searchLibrary.description).not.toContain("does not turn into figures");
+});
+
+test("the not-fetched caveat says whose date is whose", () => {
+  expect(NOT_FETCHED).toBe("This server has not fetched any of this from the original sources. Data periods and site "
+    + "update dates are the site's; the copy date is when this project copied the site.");
 });
 
 test("an empty search says what was searched", () => {
@@ -79,8 +117,8 @@ describe("cite-only", () => {
 test("unknown source id", () => {
   const o = getSource.run(ds, { sourceId: "hdma" });
   expect(o.isError).toBe(true);
-  expect(o.text).toContain("search_sources");
-  expect(o.text).not.toContain("list_catalog");
+  expect(o.text).toBe('No source has the id "hdma".\nCall search_sources to find source ids.');
+  expect(o.envelope).toMatchObject({ view: "none", headline: 'No source has the id "hdma".' });
   expect(getSource.run(ds, { sourceId: "pew" }).text).toContain("Did you mean: pew-religious-landscape");
 });
 

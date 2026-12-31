@@ -6,7 +6,7 @@ import {
 import type { ToolOutput } from "../../core/types.js";
 import type { SourceRecord } from "../../data/source-schema.js";
 import type { Dataset } from "../../data/load.js";
-import { baseEnvelope, cleanSourceText, dataLine, echo, errorOutput, SOURCE_DATA_NOTE } from "../envelope.js";
+import { baseEnvelope, cleanSourceText, dataLine, echo, SOURCE_DATA_NOTE } from "../envelope.js";
 import type { ToolDef } from "./tool-def.js";
 
 const inputSchema = z.strictObject({ sourceId: z.string() });
@@ -22,9 +22,14 @@ function unknown(ds: Dataset, sourceId: string): ToolOutput {
   const near = [...ds.trackedById.keys(), ...ds.libraryById.keys()]
     .filter((id) => idWords(id).some((w) => want.has(w)))
     .slice(0, MAX_CANDIDATES);
-  const out = errorOutput(ds, { sourceId }, `No source has the id ${echo(sourceId)}.`, near);
-  // list_catalog does not list source ids, so its closing line would send the reader the wrong way.
-  return { ...out, text: out.text.replace(/Call list_catalog.*$/, "Call search_sources to find source ids.") };
+  // Not errorOutput: it points to list_catalog, which lists no source ids.
+  const headline = `No source has the id ${echo(sourceId)}.`;
+  const suggestion = near.length > 0 ? [`Did you mean: ${near.join(", ")}?`] : [];
+  return {
+    text: [headline, ...suggestion, "Call search_sources to find source ids."].join("\n"),
+    envelope: { ...baseEnvelope(ds, "none", { sourceId }), headline },
+    isError: true,
+  };
 }
 
 function answer(ds: Dataset, sourceId: string, record: Record<string, unknown> & { name: string },
