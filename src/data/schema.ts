@@ -26,3 +26,18 @@ export const Bwdp = SiteD.omit({ sources: true, library: true }).extend({
 });
 
 export type Bwdp = z.infer<typeof Bwdp>;
+
+export const UNOFFICIAL =
+  "Unofficial experiment by Tarik Moody. Data from the Black Wisconsin Data Project. Not operated by the Fields Institute.";
+
+/** What this copy of the data is. `checksum` is the sha256 hex of the bytes of bwdp.json. */
+export const BuildFile = z.strictObject({
+  buildId: z.string(),
+  siteBuilt: z.string(),
+  copiedAt: z.iso.datetime(),
+  checksum: z.string().regex(/^[0-9a-f]{64}$/),
+  counts: z.record(z.string(), z.int().nonnegative()),
+  unofficial: z.literal(UNOFFICIAL),
+});
+
+export type BuildFile = z.infer<typeof BuildFile>;
