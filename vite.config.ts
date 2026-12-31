@@ -18,6 +18,10 @@ const named: Plugin = {
 // ponytail: one panel, one build. A second panel needs a loop over names (singlefile takes one page per build).
 export default defineConfig({
   root: here(`src/views/${VIEW}`),
-  build: { outDir: here("dist/views"), emptyOutDir: false },
+  // The first versions with light-dark(): older targets rewrite it into something the host's theme cannot switch.
+  build: {
+    outDir: here("dist/views"), emptyOutDir: false,
+    cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5"],
+  },
   plugins: [viteSingleFile(), named],
 });

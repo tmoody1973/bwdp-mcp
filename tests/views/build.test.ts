@@ -16,6 +16,8 @@ test("the panel builds into one self-contained file under 150 KB gzip", async ()
     expect(readdirSync(outDir)).toEqual(["county-compare.html"]);
     const html = readFileSync(join(outDir, "county-compare.html"), "utf8");
     expect(html).toContain("Loading");
+    // The host switches the theme at run time; a build-time rewrite of light-dark() would not follow it.
+    expect(html).toContain("--bwdp-accent:light-dark(");
     expect(html).not.toMatch(/<script[^>]+\ssrc=|<link\s/);
     expect(gzipSync(html).byteLength).toBeLessThan(MAX_GZIP_BYTES);
   } finally {
