@@ -34,7 +34,7 @@
 
 1. A change that fails its tests must not deploy. Proven by a pull request with one broken test: the check goes red and nothing is released.
 2. A caller who lies about its address gets the same limit as everyone else. Proven from outside the box: 200 requests with forged `X-Forwarded-For` values, 60 pass.
-3. A web page on another site must not be able to drive the server through a visitor's browser. Proven by a request with a foreign `Host` and one with a foreign `Origin` to the live address.
+3. A web page on another site must not be able to drive the server through a visitor's browser. Proven by a request with a foreign `Host` to the live address: refused. (This is the DNS-rebinding defence: a hostile page can point its own name at our server, but the request then carries that page's name as `Host`.) A foreign `Origin` is allowed on purpose, because Tarik chose to keep the server open to any website and it holds no login to abuse.
 4. A bad release must be reversible in minutes. Proven by rolling back once on purpose.
 5. The server's port must be reachable only through Traefik. Proven from outside (port closed) and by listing which other containers share its network.
 
@@ -66,7 +66,7 @@
 
 **Files:** Modify `src/server/http.ts`, `src/main.ts`, `src/server/envelope.ts`, `scripts/extract-site-data.ts`, `scripts/lib/*`, `src/data/site-schema.ts`, the three tools that print site notes, `tests/server/http.test.ts`, `tests/contract.test.ts`, `docs/TECH_SPEC.md` 7.1. Regenerate `data/` with the extract script only.
 
-- [ ] **Step 1 (test first):** A request to `/mcp` whose `Host` is not the configured public host or localhost gets 403 and no tool runs. A request whose `Origin` header is present and not allowed gets 403. A request with no `Origin` (every non-browser client) still works.
+- [ ] **Step 1 (test first):** A request to `/mcp` whose `Host` is not the configured public host or localhost gets 403 and no tool runs. Any `Origin`, or none, still works (decision 010). `/healthz` is not host-checked, so the container's own health probe works.
 - [ ] **Step 2:** Implement with the SDK's own host validation (look up `allowedHosts` for `@modelcontextprotocol/express` 2.0.3 first). Allowed hosts come from `PUBLIC_SERVER_URL` plus localhost. `readConfig` in `src/server/http.ts` already requires an `https:` `PUBLIC_SERVER_URL` when `NODE_ENV=production`; keep that and derive the allowed host from it.
 - [ ] **Step 3:** CORS decision, recorded as `docs/decisions/010-*.md`. Recommended: keep `Access-Control-Allow-Origin: *` with no credentials, because the data is public and read-only and the server holds no login. The decision entry states the cost.
 - [ ] **Step 4 (test first):** A tool call with a wrong-typed argument returns an error whose text ends with the unofficial notice, and for `find_help` includes the 988 line. Implement by wrapping argument validation where every tool routes through.
@@ -103,7 +103,7 @@
 
 - [ ] **Step 1:** From this Mac, 200 requests with a different forged `X-Forwarded-For` each. Expected: 60 answered, 140 refused with 429. If more pass, Traefik is passing the caller's claim through: stop, set the app to the correct trust setting, and repeat.
 - [ ] **Step 2:** A bundled request (array body) and the stray-byte content type. Expected: 400 or 415, under 1 KB back.
-- [ ] **Step 3:** A request with `Host: evil.example` and one with `Origin: https://evil.example`. Expected: 403.
+- [ ] **Step 3:** A request with `Host: evil.example`. Expected: 403. A request with `Origin: https://evil.example` and the right `Host`. Expected: answered, by decision 010.
 - [ ] **Step 4:** Read-only on the box: list the containers that share the app's network. If any container other than Traefik shares it, that container could reach the port directly and choose its own address, which TECH_SPEC 7.1 does not allow at launch. **Stop and tell Tarik** with the options (a network of its own for this app, or accepting the risk in writing). Record the list and the outcome in `docs/decisions/011-*.md`. The task is not complete until the app is isolated or Tarik has accepted the risk.
 - [ ] **Step 5:** A slow request that never finishes its body, and a 2 MB body. Record what Traefik does with each.
 - [ ] **Step 6:** Write the results into `docs/TECH_SPEC.md` 7.1, replacing "Deferred to S2" with what was verified and on what date.
