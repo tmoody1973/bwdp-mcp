@@ -82,11 +82,22 @@ const layout = (panel: FrameLocator) => panel.locator("#app").evaluate((app, min
   const doc = document.documentElement;
   const wide = [doc, ...app.querySelectorAll(".card, .table")]
     .filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => `${node.tagName}.${node.className}`);
-  const small = [...app.querySelectorAll("button")].flatMap((button) => {
+  const drawn = [...app.querySelectorAll("button")].filter((button) => button.getClientRects().length > 0);
+  const small = drawn.flatMap((button) => {
     const { width, height } = button.getBoundingClientRect();
     return width < min || height < min ? [`${button.textContent} ${width}x${height}`] : [];
   });
-  return { wide, small };
+  const texts = [...app.querySelectorAll("p")].flatMap((p) => [...p.childNodes])
+    .filter((node) => node.nodeType === Node.TEXT_NODE).flatMap((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return [...range.getClientRects()];
+    });
+  const covered = drawn.filter((button) => {
+    const b = button.getBoundingClientRect();
+    return texts.some((t) => b.left < t.right - 1 && t.left < b.right - 1 && b.top < t.bottom - 1 && t.top < b.bottom - 1);
+  }).map((button) => button.textContent);
+  return { wide, small, covered };
 }, MIN_TARGET);
 
 /** Every piece of text against what is painted behind it, from the computed colours. */
@@ -118,8 +129,25 @@ const lowContrast = (panel: FrameLocator) => panel.locator("#app").evaluate((app
   return [...found].map(([what, how]) => `${what}: ${how}`);
 }, MIN_CONTRAST);
 
+/** The mark against the track, against its own casing (what it sits on over a bar), and the casing against the bar. */
+const markContrast = (panel: FrameLocator) => panel.locator("svg.bar").first().evaluate((svg) => {
+  const paint = Object.assign(document.createElement("canvas"), { width: 1, height: 1 })
+    .getContext("2d", { willReadFrequently: true })!;
+  const luminance = (part: string, property: "fill" | "stroke") => {
+    paint.fillStyle = getComputedStyle(svg.querySelector(part)!)[property];
+    paint.fillRect(0, 0, 1, 1);
+    return [...paint.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+      .map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
+  };
+  const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const [mark, casing] = [luminance(".mark", "stroke"), luminance(".mark-casing", "stroke")];
+  return { track: ratio(mark, luminance(".track", "fill")), casing: ratio(mark, casing),
+    bar: ratio(casing, luminance(".fill", "fill")) };
+});
+
 async function sound(panel: FrameLocator, seen: Seen): Promise<void> {
-  expect.soft(await layout(panel)).toEqual({ wide: [], small: [] });
+  expect.soft(await layout(panel)).toEqual({ wide: [], small: [], covered: [] });
   expect.soft(await lowContrast(panel)).toEqual([]);
   expect.soft({ errors: seen.errors, csp: seen.csp, foreign: seen.foreign }).toEqual({ errors: [], csp: [], foreign: [] });
 }
@@ -141,6 +169,9 @@ for (const width of [360, 1280]) {
       await expect(panel.locator(".row")).toHaveCount(5);
       await expect(panel.locator(".flag").first()).toHaveText("caution");
       await page.locator("iframe").screenshot({ path: `${SHOTS}/inline-${width}-${theme}.png` });
+      for (const [against, ratio] of Object.entries(await markContrast(panel))) {
+        expect.soft(ratio, `statewide mark, ${against}`).toBeGreaterThanOrEqual(3);
+      }
       await sound(panel, seen);
     });
   }
@@ -211,12 +242,18 @@ test("each switch calls the tool again, and the table changes only when the answ
     });
     const before = await table.innerText();
     const calls = seen.calls.length;
+    const answered = page.waitForResponse((r) => r.request().postData()?.includes('"tools/call"') === true);
     await press(panel, name);
     await expect.poll(() => seen.calls.length).toBe(calls + 1);
     expect(seen.calls.at(-1)).toMatchObject({ measure: "childpov", limit: 72, ...change });
     expect(await table.innerText()).toBe(before);
     release();
     await expect.poll(() => table.innerText()).not.toBe(before);
+    const body = await (await answered).text();
+    const { result } = JSON.parse(body.slice(body.indexOf("{"))) as
+      { result: { structuredContent: { rankings: { placeName: string }[] } } };
+    await expect(table.locator("tr").first().locator("th"))
+      .toContainText(result.structuredContent.rankings[0]!.placeName);
     await page.unrouteAll({ behavior: "wait" });
   }
   await sound(panel, seen);
@@ -232,6 +269,53 @@ test("a failed call keeps the rows and says so", async ({ page }) => {
   await press(panel, "Only reliable");
   await expect(panel.getByText(FAILED)).toBeVisible();
   expect(await panel.locator("tbody").innerText()).toBe(before);
+});
+
+test("a tool that answers with an error keeps the rows and says so", async ({ page }) => {
+  const panel = await open(page, { width: 1280, theme: "light" });
+  await fullScreen(page, panel);
+  const before = await panel.locator("tbody").innerText();
+  const { server } = test.info().config.metadata as { server: string };
+  let refused = false;
+  // The real server refuses the call: the measure is swapped for one that does not exist.
+  await page.route(`${server}/mcp`, (route) => {
+    const body = route.request().postData();
+    if (!body?.includes('"tools/call"')) return route.continue();
+    refused = true;
+    return route.continue({ postData: body.replace('"childpov"', '"no such measure"') });
+  });
+  await press(panel, "Only reliable");
+  await expect(panel.getByText(FAILED)).toBeVisible();
+  expect(refused).toBe(true);
+  expect(await panel.locator("tbody").innerText()).toBe(before);
+});
+
+test("a switch used from the keyboard keeps the focus", async ({ page }) => {
+  const panel = await open(page, { width: 1280, theme: "light" });
+  await fullScreen(page, panel);
+  const table = panel.locator("tbody");
+  for (const name of ["Highest first", "Only reliable"]) {
+    const before = await table.innerText();
+    await panel.getByRole("button", { name, exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => table.innerText()).not.toBe(before);
+    await expect(panel.getByRole("button", { name, exact: true })).toBeFocused();
+  }
+});
+
+test("a measure with two sources fits a phone, with each source link in reach", async ({ page, context }) => {
+  const seen = await watch(page, context);
+  const panel = await open(page, { width: 360, theme: "light", measure: "p:babies-born-at-a-low-weight" });
+  await page.locator("iframe").screenshot({ path: `${SHOTS}/mixed-inline-360.png` });
+  await sound(panel, seen);
+  await fullScreen(page, panel);
+  await page.screenshot({ path: `${SHOTS}/mixed-full-360.png` });
+  const link = panel.locator("tbody tr").first().getByRole("button", { name: "open table" });
+  await expect(link).toBeInViewport();
+  const box = (await link.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(MIN_TARGET);
+  expect((await panel.locator("tbody tr").first().boundingBox())!.height).toBeLessThan(200);
+  await sound(panel, seen);
 });
 
 test("a measure that ranks no county offers no table", async ({ page, context }) => {
