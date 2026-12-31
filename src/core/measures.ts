@@ -8,6 +8,11 @@ import type { EnvelopeValue, Group } from "./types.js";
 
 export const ALL_GROUPS: Group[] = ["black", "prior", "all", "hispanic", "asian", "white", "us"];
 
+export const OTHER_GROUP_TABLE_CAVEAT = "The site cites the Census table for Black residents for every group. It does not state which table the figures for other groups come from, so those link to the Census survey page.";
+
+/** The Census tables the data names hold Black residents only. */
+const OTHER_GROUPS: ReadonlySet<Group> = new Set<Group>(["all", "hispanic", "asian", "white"]);
+
 const PLACE_KEYS = { black: "b", prior: "pb", all: "all", hispanic: "h", asian: "a", white: "w", us: "us" } as const;
 
 type Figure = Pick<EnvelopeValue, "value" | "margin" | "reliability" | "base" | "source">;
@@ -29,6 +34,13 @@ function trackedSource(ds: Dataset, id: string) {
   const { name, lastIngested, ingestKind } = record;
   if (lastIngested === null) throw new Error(`Tracked source "${id}" has figures but no lastIngested date`);
   return { name, lastIngested, ingestKind };
+}
+
+/** The survey's own page, for figures whose table the data does not state. */
+function surveyPage(ds: Dataset): string {
+  const record = ds.trackedById.get(ACS_CORE_ID);
+  if (!record) throw new Error(`No tracked source "${ACS_CORE_ID}" in data/sources.json`);
+  return record.pageUrl;
 }
 
 /** A Census table is named for the last year of its period, so read it from the period itself. */
@@ -55,11 +67,15 @@ function placeSource(ds: Dataset, place: Place, measure: Measure, group: Group):
       period: String(prior ? meta.loans_prior : meta.loans),
     };
   }
+  const period = prior ? meta.prior : meta.period;
+  if (OTHER_GROUPS.has(group)) {
+    return { id: ACS_CORE_ID, ...trackedSource(ds, ACS_CORE_ID), url: surveyPage(ds), period };
+  }
   const { table } = measure;
   if (!table) throw new Error(`Census measure "${measure.id}" has no table`);
   return {
     id: ACS_CORE_ID, ...trackedSource(ds, ACS_CORE_ID), url: censusUrl(ds, place, table, group),
-    table, period: prior ? meta.prior : meta.period,
+    table, period,
   };
 }
 

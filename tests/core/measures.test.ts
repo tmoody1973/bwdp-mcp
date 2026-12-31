@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { NOT_AVAILABLE } from "../../src/core/format.js";
-import { noteCaveats, valuesFor } from "../../src/core/measures.js";
+import { OTHER_GROUP_TABLE_CAVEAT, noteCaveats, valuesFor } from "../../src/core/measures.js";
 import { resolveMeasure } from "../../src/data/catalog.js";
 import { ds } from "../helpers/ds.js";
 
@@ -96,4 +96,20 @@ test.each([
 ])("%s: state and county cite different sources", (measure, stateSource) => {
   expect(valuesFor(ds, state, ref(measure), ["black"])[0]!.source.id).toBe(stateSource);
   expect(valuesFor(ds, mke, ref(measure), ["black"])[0]!.source.id).toBe("county-health-rankings");
+});
+
+test("other groups do not cite the Black-residents table", () => {
+  const { pageUrl } = ds.trackedById.get("acs-core")!;
+  const others = valuesFor(ds, state, ref("own"), ["all", "hispanic", "asian", "white"]);
+  expect(others).toHaveLength(4);
+  for (const { source } of others) {
+    expect(source).not.toHaveProperty("table");
+    expect(source.url).toBe(pageUrl);
+    expect(source.url).not.toContain("B25003B");
+    expect(source).toMatchObject({ id: "acs-core", period: "2020-2024" });
+  }
+  const black = valuesFor(ds, state, ref("own"), ["black"])[0]!.source;
+  expect(black.table).toBe("B25003B");
+  expect(black.url).toContain("data.census.gov/table/ACSDT5Y2024.B25003B");
+  expect(OTHER_GROUP_TABLE_CAVEAT).toContain("link to the Census survey page");
 });
