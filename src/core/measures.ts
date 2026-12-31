@@ -22,13 +22,13 @@ function toValue(place: Place, m: MeasureRef, group: Group, figure: Figure): Env
   };
 }
 
-/** `lastIngested` is the date the figure was copied from the site. */
-const copied = (ds: Dataset) => ({ lastIngested: ds.build.copiedAt, ingestKind: "site-copy" as const });
-
-function trackedName(ds: Dataset, id: string): string {
+/** The tracked record says when and how its figures were copied, so each source keeps its own date. */
+function trackedSource(ds: Dataset, id: string) {
   const record = ds.trackedById.get(id);
   if (!record) throw new Error(`No tracked source "${id}" in data/sources.json`);
-  return record.name;
+  const { name, lastIngested, ingestKind } = record;
+  if (lastIngested === null) throw new Error(`Tracked source "${id}" has figures but no lastIngested date`);
+  return { name, lastIngested, ingestKind };
 }
 
 function censusUrl(ds: Dataset, place: Place, table: string, group: Group): string {
@@ -43,15 +43,15 @@ function placeSource(ds: Dataset, place: Place, measure: Measure, group: Group):
   const prior = group === "prior";
   if (measure.kind === "hmda") {
     return {
-      id: HMDA_ID, name: trackedName(ds, HMDA_ID), url: "https://ffiec.cfpb.gov/data-browser/",
-      period: String(prior ? meta.loans_prior : meta.loans), ...copied(ds),
+      id: HMDA_ID, ...trackedSource(ds, HMDA_ID), url: "https://ffiec.cfpb.gov/data-browser/",
+      period: String(prior ? meta.loans_prior : meta.loans),
     };
   }
   const { table } = measure;
   if (!table) throw new Error(`Census measure "${measure.id}" has no table`);
   return {
-    id: ACS_CORE_ID, name: trackedName(ds, ACS_CORE_ID), url: censusUrl(ds, place, table, group),
-    table, period: prior ? meta.prior : meta.period, ...copied(ds),
+    id: ACS_CORE_ID, ...trackedSource(ds, ACS_CORE_ID), url: censusUrl(ds, place, table, group),
+    table, period: prior ? meta.prior : meta.period,
   };
 }
 
@@ -82,7 +82,7 @@ function publishedValues(ds: Dataset, place: Place, m: MeasureRef, groups: Group
     const period = group === "prior" ? row.pyear : row.year;
     return [toValue(place, m, group, {
       value, margin: null, reliability: row.q, base: null,
-      source: { id: row.sourceId, name: row.src, url: row.u, period, ...copied(ds) },
+      source: { id: row.sourceId, ...trackedSource(ds, row.sourceId), name: row.src, url: row.u, period },
     })];
   });
 }

@@ -63,3 +63,23 @@ test("the state carries the national Black figure", () => {
 test("published figure for a place without one", () => {
   expect(valuesFor(ds, ds.placeById.get("001")!, ref(grade3))).toEqual([]);
 });
+
+const FETCHED = "2030-01-02T03:04:05.000Z";
+const withRecord = (id: string, record: object | undefined) => {
+  const trackedById = new Map(ds.trackedById);
+  if (record) trackedById.set(id, { ...ds.trackedById.get(id)!, ...record });
+  else trackedById.delete(id);
+  return { ...ds, trackedById };
+};
+
+test.each([
+  ["acs-core", "own"], ["hmda", "denial"], ["dpi-wisedash", grade3],
+])("the copy date comes from the %s source record", (id, measure) => {
+  const changed = withRecord(id, { lastIngested: FETCHED, ingestKind: "connector" });
+  const v = valuesFor(changed, state, ref(measure), ["black"])[0]!;
+  expect(v.source).toMatchObject({ id, lastIngested: FETCHED, ingestKind: "connector" });
+});
+test("a figure whose source has no tracked record is a data error", () => {
+  expect(() => valuesFor(withRecord("dpi-wisedash", undefined), mke, ref(grade3))).toThrow("dpi-wisedash");
+  expect(() => valuesFor(withRecord("hmda", { lastIngested: null }), state, ref("denial"))).toThrow("hmda");
+});
