@@ -60,6 +60,13 @@ test("the only hex colours are the accent's, and every host token has a fallback
   }
 });
 
+test("no text takes the host's tertiary colour, and text on the soft box is primary", () => {
+  // Measured in the ext-apps host: tertiary is 2.5:1 on white, secondary on the soft background 4.4:1.
+  const styles = css("shared/tokens.css") + css("county-compare/style.css");
+  expect(styles).not.toMatch(/--text-3|--color-text-tertiary/);
+  expect(css("county-compare/style.css").match(/^\.held \{[^}]*\}/m)![0]).toContain("color: var(--text);");
+});
+
 const envelope = { view: "county-compare", headline: "h", values: [], caveats: [] } as unknown as Envelope;
 
 type Fake = HostApp & { context: object; capabilities: object };
