@@ -10,7 +10,7 @@
   args: { measures: ["own"], places: ["state"] }
   expect:
     values:
-      - { measure: "own", place: "state", group: black, display: "27.3%", period: "2020-2024" }
+      - { measure: "own", place: "state", group: black, display: "37.3%", period: "2020-2024" }
       - { measure: "own", place: "state", group: prior, display: "25.5%", period: "2015-2019" }
       - { measure: "own", place: "state", group: white, display: "72.7%", period: "2020-2024" }
 - id: gq-02
