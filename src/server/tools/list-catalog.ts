@@ -9,17 +9,21 @@ import type { ToolDef } from "./tool-def.js";
 
 type Table = NonNullable<Envelope["tables"]>[number];
 
-const inputSchema = z.object({ topics: z.array(z.string()).optional() });
+const inputSchema = z.strictObject({ topics: z.array(z.string()).optional() });
 const BETTER = { high: "higher", low: "lower", "": "" } as const;
 
 /** Some topics, such as economy, have no measures of their own: the site builds them from parts. */
 const areasOf = (topic: Topic): string[] => [topic.id, ...(topic.parts ?? [])];
+
+/** Longest slice of unknown user wording repeated back in an error. */
+const MAX_ECHO = 80;
 
 function topicTable(ds: Dataset, measures: MeasureRef[]): Table {
   const count = (topic: Topic) => measures.filter((m) => areasOf(topic).includes(m.area)).length;
   return {
     title: "Topics", heads: ["id", "title", "measures"],
     rows: ds.bwdp.topics.map((t) => [t.id, t.t, num(count(t))]),
+    note: `Economy also counts the measures of its parts, so this column adds up to more than ${measures.length}.`,
   };
 }
 
@@ -47,7 +51,7 @@ export const listCatalog: ToolDef<typeof inputSchema> = {
     const areas = new Set<string>();
     for (const input of topics) {
       const found = resolveTopic(ds, input);
-      if (!found.ok) return errorOutput(ds, { topics }, `No topic matches "${input}".`, found.candidates);
+      if (!found.ok) return errorOutput(ds, { topics }, `No topic matches ${JSON.stringify(input.slice(0, MAX_ECHO))}.`, found.candidates);
       areasOf(found.value).forEach((area) => areas.add(area));
     }
 
@@ -65,7 +69,8 @@ export const listCatalog: ToolDef<typeof inputSchema> = {
     const tables = [topicTable(ds, all), measureTable(shown), placeTable(ds)];
 
     return {
-      text: [headline, residents, ...tables.map((t) => `${t.title}\n\n${mdTable(t.heads, t.rows)}`), dataLine(ds)]
+      text: [headline, residents, ...tables.map((t) =>
+        [t.title, mdTable(t.heads, t.rows), t.note].filter(Boolean).join("\n\n")), dataLine(ds)]
         .join("\n\n"),
       envelope: { ...baseEnvelope(ds, "none", { topics, counts }), headline, tables },
     };

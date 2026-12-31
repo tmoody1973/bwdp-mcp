@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createServer } from "../../src/server/createServer.js";
 import { SOURCE_DATA_NOTE, UNOFFICIAL } from "../../src/server/envelope.js";
 import { TOOLS } from "../../src/server/tools/index.js";
+import { listCatalog } from "../../src/server/tools/list-catalog.js";
 import { ANNOTATIONS, type ToolDef } from "../../src/server/tools/tool-def.js";
 import { ds } from "../helpers/ds.js";
 
@@ -50,7 +51,8 @@ test("a throwing tool yields a plain message with no path or stack", async () =>
   const client = await connect([boom]);
   const result = await client.callTool({ name: "boom", arguments: {} });
   expect(result.isError).toBe(true);
-  expect(firstText(result.content).split("\n")[0]).toBe("Something went wrong inside the server. Try list_catalog.");
+  expect(firstText(result.content)).toBe(
+    "Something went wrong inside the server.\nCall list_catalog to see valid ids.");
   expect(JSON.stringify(result)).not.toMatch(/ENOENT|secret|\/Users|\n\s+at /);
   expect(log).toHaveBeenCalledOnce();
   await client.close();
@@ -67,6 +69,27 @@ test("bad arguments come back as a short sentence", async () => {
   await client.close();
 });
 
+test("an unknown argument is refused by name", async () => {
+  const client = await connect();
+  const result = await client.callTool({ name: "list_catalog", arguments: { topic: ["housing"] } });
+  expect(result.isError).toBe(true);
+  expect(firstText(result.content)).toBe(
+    'Input validation error: Invalid arguments for tool list_catalog: Unrecognized key: "topic"');
+  await client.close();
+});
+
+test("an async tool is awaited", async () => {
+  const later: ToolDef = {
+    name: "later", title: "Answers later", description: "Answers later.", inputSchema: z.strictObject({}),
+    run: async (data) => ({ ...listCatalog.run(data, {}), text: "answered later" }),
+  };
+  const client = await connect([later]);
+  const result = await client.callTool({ name: "later", arguments: {} });
+  expect(firstText(result.content)).toBe("answered later");
+  expect(result.structuredContent).toMatchObject({ view: "none" });
+  await client.close();
+});
+
 test("every tool is well formed", () => {
   expect(TOOLS.length).toBeGreaterThan(0);
   for (const t of TOOLS) {
@@ -74,5 +97,8 @@ test("every tool is well formed", () => {
     expect(t.title.length).toBeGreaterThan(3);
     expect(t.description.split(". ")[0]!.length).toBeGreaterThan(20);
     expect(t.description.endsWith(SOURCE_DATA_NOTE)).toBe(true);
+    // ToolDef cannot require a strict object at compile time (zod types it like a stripping one).
+    expect(t.inputSchema.safeParse({ __x: 1 }).error?.issues.some((i) => i.code === "unrecognized_keys"), t.name)
+      .toBe(true);
   }
 });

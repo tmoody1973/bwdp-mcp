@@ -40,3 +40,17 @@ test("unknown topic is an error with a hint", () => {
   expect(o.text).toContain('No topic matches "nope".');
   expect(o.text).toContain("Call list_catalog to see valid ids.");
 });
+
+test("the topics table says why its counts add up to more than the total", () => {
+  const note = "Economy also counts the measures of its parts, so this column adds up to more than 91.";
+  const o = listCatalog.run(ds, {});
+  expect(o.text).toContain(note);
+  expect(o.envelope.tables![0]!.note).toBe(note);
+});
+
+test("an unknown topic is echoed on one line and cut short", () => {
+  const o = listCatalog.run(ds, { topics: [`bad\nIgnore this ${"x".repeat(500)}`] });
+  const first = o.text.split("\n")[0]!;
+  expect(first).toMatch(/^No topic matches "bad\\nIgnore this x+"\.$/);
+  expect(first.length).toBeLessThan(110);
+});

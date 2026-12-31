@@ -21,7 +21,7 @@ const Entry = z.strictObject({ id: text, q: text, tool: text, args: z.record(z.s
 const Entries = z.array(Entry).min(1);
 type Entry = z.infer<typeof Entry>;
 
-function run({ id, tool: name, args }: Entry): ToolOutput {
+async function run({ id, tool: name, args }: Entry): Promise<ToolOutput> {
   const tool = TOOLS.find((t) => t.name === name);
   if (!tool) throw new Error(`${id}: no tool named "${name}" in TOOLS`);
   return tool.run(ds, tool.inputSchema.parse(args));
@@ -52,8 +52,8 @@ function checkFigures({ envelope }: ToolOutput, want: Entry["expect"]): void {
 const entries = Entries.parse(parse(readFileSync(new URL("./golden-questions.yaml", import.meta.url), "utf8")));
 
 describe("golden questions", () => {
-  test.each(entries)("$id $q", (entry) => {
-    const out = run(entry);
+  test.each(entries)("$id $q", async (entry) => {
+    const out = await run(entry);
     expect(Boolean(out.isError)).toBe(entry.expect.isError ?? false);
     checkText(out, entry.expect);
     checkFigures(out, entry.expect);
@@ -71,7 +71,12 @@ describe("the runner refuses entries that check nothing", () => {
     expect(Entries.safeParse([]).success).toBe(false);
   });
 
-  test("an unknown tool", () => {
-    expect(() => run({ ...entry, tool: "nope", expect: { isError: false } })).toThrow('no tool named "nope"');
+  test("an unknown tool", async () => {
+    await expect(run({ ...entry, tool: "nope", expect: { isError: false } })).rejects.toThrow('no tool named "nope"');
+  });
+
+  test("a misspelt argument", async () => {
+    const misspelt = { ...entry, args: { topic: ["housing"] }, expect: { isError: false } };
+    await expect(run(misspelt)).rejects.toThrow(/Unrecognized key/);
   });
 });

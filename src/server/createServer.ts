@@ -22,12 +22,12 @@ export function instructions(ds: Dataset): string {
 }
 
 /** The real error goes to the log only: its message can hold file paths. */
-function call(ds: Dataset, tool: ToolDef, input: unknown) {
+async function call(ds: Dataset, tool: ToolDef, input: unknown) {
   try {
-    return toToolResult(tool.run(ds, tool.inputSchema.parse(input)));
+    return toToolResult(await tool.run(ds, tool.inputSchema.parse(input)));
   } catch (error) {
     console.error(`Tool ${tool.name} failed:`, error);
-    return toToolResult(errorOutput(ds, {}, "Something went wrong inside the server. Try list_catalog."));
+    return toToolResult(errorOutput(ds, {}, "Something went wrong inside the server."));
   }
 }
 
