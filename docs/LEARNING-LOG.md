@@ -81,4 +81,12 @@ beside figures the site had never judged.
 the cases that person thought of. Someone else has to attack it. And "ok" is a claim:
 where the source is silent, the honest value is "the source does not say".
 
+## 2026-12-31: A plan can pass its author and still have a hole a stranger finds in a minute
+
+**Expected.** The hosting plan said "tests pass, then deploy", and I believed that sentence described a guarantee.
+
+**Happened.** An automated reviewer read the plan in the first pull request and pointed out that the deploy step never says *which* version to deploy. The host builds whatever is newest at that moment, so a second change arriving a few seconds later could go live without its own tests having finished. The same review caught that the nightly "has the site changed?" job would have raised a false alarm every night, because the copy date changes even when no figure does. A second lesson came from my own side: I set a 200 MB size limit for the packaged server from memory, and the first build measured 383 MB on a tool that counts differently. Measured from inside, the real numbers were about 300 MB and, on a smaller base, 195 MB.
+
+**Now believe.** "Then" in a plan is a claim to test, not a fact. A gate only works if it names the exact thing it let through, and the result is checked afterwards (the live server now reports which version it is running, and the deploy fails loudly if that is not the tested one). And a budget number is worth nothing until someone says how it is measured.
+
 ## In my words

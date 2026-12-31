@@ -13,6 +13,8 @@ export type ToolDef<
     z.ZodObject extends S ? ToolOutput | Promise<ToolOutput> : ToolOutput,
 > = {
   name: string; title: string; description: string; inputSchema: S;
+  /** Lines that belong on every answer, so createServer adds them to the errors it writes itself. */
+  always?: readonly string[];
   run(ds: Dataset, input: z.infer<S>): R; // method syntax: lets a typed tool sit in ToolDef[]
 };
 

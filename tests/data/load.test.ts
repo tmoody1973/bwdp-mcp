@@ -1,3 +1,6 @@
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 import { loadDataset } from "../../src/data/load.js";
 import { ds } from "../helpers/ds.js";
@@ -24,4 +27,20 @@ test("is deeply frozen", () => {
 
 test("refuses invalid data", () => {
   expect(() => loadDataset("tests/fixtures/bad-data")).toThrow(/bwdp\.json/);
+});
+
+test("refuses a bwdp.json that is one byte away from its checksum", () => {
+  const dir = mkdtempSync(join(tmpdir(), "bwdp-"));
+  try {
+    for (const file of ["bwdp.json", "sources.json", "build.json"]) cpSync(join("data", file), join(dir, file));
+    expect(loadDataset(dir).build.buildId).toBe(ds.build.buildId);
+    const text = readFileSync(join(dir, "bwdp.json"), "utf8");
+    const changed = text.replace("0.2727", "0.2728"); // still valid JSON and a valid rate
+    expect(changed).not.toBe(text);
+    writeFileSync(join(dir, "bwdp.json"), changed);
+    expect(() => loadDataset(dir)).toThrow(new Error(
+      "data/bwdp.json does not match the checksum in data/build.json; regenerate with pnpm extract"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

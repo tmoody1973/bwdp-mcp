@@ -6,10 +6,11 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { readCopiedAt, runExtract } from "../../scripts/extract-site-data.js";
 import { Bwdp, BuildFile } from "../../src/data/schema.js";
 import { SourcesFile } from "../../src/data/source-schema.js";
+import { pageWith } from "../helpers/page.js";
 
 const FILES = ["bwdp.json", "sources.json", "build.json"];
 const fixture = readFileSync(new URL("../fixtures/site-D.json", import.meta.url), "utf8");
-const html = `<script>const D=${JSON.stringify(JSON.parse(fixture))};</script>`;
+const html = pageWith(JSON.parse(fixture));
 const tempDir = () => mkdtempSync(join(tmpdir(), "bwdp-extract-"));
 
 let outDir: string;

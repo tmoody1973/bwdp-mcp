@@ -60,6 +60,7 @@ export const findHelp: ToolDef<typeof inputSchema> = {
     + "place never narrows the list. "
     + `For Black-owned businesses use find_business_support. ${SOURCE_DATA_NOTE}`,
   inputSchema,
+  always: [CRISIS],
   run(ds, input) {
     const need = given(input.need);
     const area = given(input.area)?.toLowerCase();

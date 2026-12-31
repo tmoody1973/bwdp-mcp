@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { runExtract } from "../../scripts/extract-site-data.js";
+import { pageWith } from "../helpers/page.js";
 import { extractD } from "../../scripts/lib/extract-d.js";
 import type { SiteData } from "../../src/data/site-schema.js";
 
@@ -23,7 +24,7 @@ test("a schema failure names the first failing paths and says nothing was update
   const dir = mkdtempSync(join(tmpdir(), "bwdp-msg-"));
   const run = () =>
     runExtract({
-      html: `<script>const D=${JSON.stringify(broken)};</script>`,
+      html: pageWith(broken),
       outDir: dir,
       fixturePath: join(dir, "f.json"),
       copiedAt: "2026-12-31T12:00:00.000Z",

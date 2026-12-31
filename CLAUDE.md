@@ -12,9 +12,11 @@ docs/TECH_SPEC.md for contracts. Plan first in plan mode, then build each issue 
 - Build views: pnpm build:views
 - Source audit (must pass): pnpm audit:sources
 - MCP Inspector: npx @modelcontextprotocol/inspector
+- Smoke check against a running server: pnpm smoke [url]   # real client: health, 13 tools, one call
+- Build the image locally: docker build -t bwdp-mcp:test .
 - Deploy (S2, not built yet): push to main; .github/workflows/deploy.yml runs check + audit:sources, then triggers the Coolify deploy (https://bwdp.moodyco.dev/mcp)
 - Rollback: redeploy the previous build in Coolify
-- Design decisions: docs/DESIGN_NOTES.md (wins over PRD and spec where they differ); infra/ is unused reference
+- Design decisions: docs/DESIGN_NOTES.md (wins over PRD and spec where they differ)
 
 ## Hard rules
 - Never estimate, extrapolate, or forecast. Numbers come only from data/bwdp.json or live connectors.

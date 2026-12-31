@@ -1,28 +1,39 @@
 # syntax=docker/dockerfile:1
-# bwdp-mcp production image. Copy to the repository root as ./Dockerfile.
+# bwdp-mcp production image. Coolify builds this from the repository root.
 
-FROM node:22-slim AS base
+FROM node:22-alpine AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+# corepack reads the pnpm version from package.json's packageManager field.
 RUN corepack enable
-
-FROM base AS build
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
-COPY . .
-# Builds server (tsc) and every view bundle (vite-plugin-singlefile) into dist/.
-RUN pnpm build && pnpm prune --prod
 
-FROM base AS runtime
+# Compiles src/ to dist/ with the full dependency set.
+FROM base AS build
+RUN pnpm install --frozen-lockfile
+COPY tsconfig.json tsconfig.build.json ./
+COPY src ./src
+RUN pnpm build
+
+# Runtime dependencies only.
+FROM base AS deps
+RUN pnpm install --frozen-lockfile --prod
+
+FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production PORT=3001
-RUN groupadd -r app && useradd -r -g app app
-COPY --from=build --chown=app:app /app/node_modules ./node_modules
-COPY --from=build --chown=app:app /app/dist ./dist
-COPY --from=build --chown=app:app /app/data ./data
-COPY --chown=app:app package.json ./
-USER app
+# Optional: the commit this image was built from, shown by /healthz.
+# Coolify sets SOURCE_COMMIT in the running container instead; the server reads either.
+ARG GIT_COMMIT=""
+ENV GIT_COMMIT=$GIT_COMMIT
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY package.json ./
+# The three generated files only. data/raw (the downloaded page) stays out.
+COPY data/bwdp.json data/sources.json data/build.json ./data/
+# `node` is the unprivileged user the base image ships with.
+USER node
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3001)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "dist/main.js"]

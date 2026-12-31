@@ -1,11 +1,12 @@
 /** The HTTP app: `/mcp` behind a rate limit, `/healthz`, and nothing else (TECH_SPEC 7.1). */
 import { createMcpExpressApp } from "@modelcontextprotocol/express";
 import { toNodeHandler } from "@modelcontextprotocol/node";
-import { createMcpHandler } from "@modelcontextprotocol/server";
+import { createMcpHandler, localhostAllowedHostnames, validateHostHeader } from "@modelcontextprotocol/server";
 import cors from "cors";
 import type { Server } from "node:http";
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from "express";
 import { z } from "zod";
+import { logSafe, MAX_CLIENT_TEXT } from "./log-safe.js";
 import type { Dataset } from "../data/load.js";
 import { createServer } from "./createServer.js";
 import { TOOLS } from "./tools/index.js";
@@ -15,16 +16,13 @@ const BODY_LIMIT_BYTES = 1024 * 1024;
 const WINDOW_MS = 60_000;
 const LIMIT_PER_MINUTE = 60;
 const MAX_TRACKED_KEYS = 10_000;
-const MAX_CLIENT_TEXT = 64;
 const MAX_ERROR_TEXT = 200;
 const HEADERS_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const LOGGED_METHODS: ReadonlySet<string> = new Set(["GET", "POST", "DELETE", "OPTIONS", "HEAD"]);
 const ALLOWED_METHODS = "POST, OPTIONS"; // OPTIONS is answered by cors, before the route
 
-/** Text bound for a log line: no new lines or terminal codes, and short (client values: the default). */
-export const logSafe = (value: string, max = MAX_CLIENT_TEXT): string =>
-  value.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, "?").slice(0, max);
+export { logSafe };
 
 /** Node answers 408 when headers or the whole request are late. It only checks every 30 s, so cuts come later. */
 export function hardenServer(server: Server): void {
@@ -32,7 +30,14 @@ export function hardenServer(server: Server): void {
   server.requestTimeout = REQUEST_TIMEOUT_MS;
 }
 
-type Config = { port: number; publicServerUrl: string | null; trustProxyHops: number };
+type Config = { port: number; publicServerUrl: string | null; trustProxyHops: number; commit: string };
+
+const NO_COMMIT = "unknown";
+/** Which build is running. Coolify sets SOURCE_COMMIT. A value that is not a git hash is never repeated. */
+function readCommit(env: NodeJS.ProcessEnv): string {
+  const value = env.GIT_COMMIT || env.SOURCE_COMMIT || "";
+  return /^[0-9a-f]{7,40}$/i.test(value) ? value.slice(0, 7) : NO_COMMIT;
+}
 
 export function readConfig(env: NodeJS.ProcessEnv): Config {
   const hopsText = env.TRUST_PROXY_HOPS || "0";
@@ -46,7 +51,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     throw new Error("PUBLIC_SERVER_URL is required in production (for example https://bwdp.moodyco.dev/mcp)");
   if (publicServerUrl !== null && protocol !== "https:" && protocol !== "http:")
     throw new Error("PUBLIC_SERVER_URL must be an http: or https: address");
-  return { port, publicServerUrl, trustProxyHops: Number(hopsText) };
+  return { port, publicServerUrl, trustProxyHops: Number(hopsText), commit: readCommit(env) };
 }
 
 // ponytail: in-memory fixed window, one process. Move to a shared store if this ever runs as more than one instance.
@@ -135,12 +140,32 @@ const failed: ErrorRequestHandler = (error: unknown, _req, res, next) => {
 
 const logSdkError = (error: Error) => console.error(`MCP: ${logSafe(error.message, MAX_ERROR_TEXT)}`);
 
-/** The SDK's app does the JSON parsing. No Host or Origin check in S1: the data is public and read-only. */
-function mcpRoute(ds: Dataset): Express {
+const allowedHostnames = (publicServerUrl: string | null): string[] =>
+  [...(publicServerUrl === null ? [] : [new URL(publicServerUrl).hostname]), ...localhostAllowedHostnames()];
+
+/**
+ * Stops DNS rebinding: a hostile page whose own domain name is pointed at our address still sends that name as Host.
+ * The SDK's middleware repeats the caller's Host in its answer and logs nothing, so only its check is used.
+ */
+/** A Host is a name and an optional port. The SDK reads it as an address, so `localhost/x` would pass as localhost. */
+const NOT_A_HOST = /[/\\?#@]/;
+
+function checkHost(hostnames: string[]): RequestHandler {
+  return (req, res, next) => {
+    const host = req.headers.host ?? "";
+    if (!NOT_A_HOST.test(host) && validateHostHeader(host, hostnames).ok) return next();
+    console.error(`Host refused: ${logSafe(host)}`);
+    res.status(403).json(jsonRpcError(-32000, "Host not allowed"));
+  };
+}
+
+/** The SDK's app does the JSON parsing. Origin is not checked, on purpose: decision 010. */
+function mcpRoute(ds: Dataset, allowedHosts: string[]): Express {
   const options = { maxRequestBodySize: BODY_LIMIT_BYTES };
   const handler = createMcpHandler(() => createServer(ds), { ...options, onerror: logSdkError });
   const node = toNodeHandler(handler, { ...options, onerror: logSdkError });
-  const app = createMcpExpressApp({ host: "0.0.0.0", jsonLimit: "1mb" });
+  // checkHost has already run; without this list the SDK warns at start-up that nothing checks the Host.
+  const app = createMcpExpressApp({ host: "0.0.0.0", allowedHosts, jsonLimit: "1mb" });
   app.disable("x-powered-by");
   app.all("/mcp", (req, res) => {
     if (req.method !== "POST")
@@ -157,10 +182,12 @@ function mcpRoute(ds: Dataset): Express {
   return app;
 }
 
-type AppOptions = { limitPerMinute?: number; now?: () => number; trustProxyHops?: number };
+type AppOptions = { limitPerMinute?: number; now?: () => number } & Partial<Omit<Config, "port">>;
 
 export function createHttpApp(ds: Dataset, opts: AppOptions = {}): Express {
-  const { limitPerMinute = LIMIT_PER_MINUTE, now = () => performance.now(), trustProxyHops = 0 } = opts;
+  const { limitPerMinute = LIMIT_PER_MINUTE, now = () => performance.now() } = opts;
+  const { publicServerUrl = null, trustProxyHops = 0, commit = NO_COMMIT } = opts;
+  const hostnames = allowedHostnames(publicServerUrl);
   const app = express();
   app.disable("x-powered-by");
   app.enable("strict routing");
@@ -168,10 +195,12 @@ export function createHttpApp(ds: Dataset, opts: AppOptions = {}): Express {
   // 0 keys the limit on the socket address: X-Forwarded-For is the caller's text unless a proxy adds to it.
   app.set("trust proxy", trustProxyHops);
   const openCors = cors({ origin: "*", allowedHeaders: ["*"], exposedHeaders: ["Mcp-Session-Id"] });
-  const health = { ok: true, buildId: ds.build.buildId, siteBuilt: ds.build.siteBuilt, tools: TOOLS.length };
+  const { buildId, siteBuilt } = ds.build;
+  const health = { ok: true, buildId, siteBuilt, tools: TOOLS.length, commit };
   app.get("/healthz", openCors, (_req, res) => void res.json(health));
-  // The limit comes before the body is read, so unreadable requests count too.
-  app.all("/mcp", openCors, logRequest, rateLimit(limitPerMinute, now), mcpRoute(ds));
+  // The Host check is first, so a preflight is covered. The limit comes before the body is read, so unreadable
+  // requests count too.
+  app.all("/mcp", checkHost(hostnames), openCors, logRequest, rateLimit(limitPerMinute, now), mcpRoute(ds, hostnames));
   app.use((_req, res) => void res.status(404).type("text").send("Not found"));
   app.use(failed);
   return app;

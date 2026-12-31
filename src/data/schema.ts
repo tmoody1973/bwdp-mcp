@@ -20,9 +20,22 @@ const BwdpPublished = SitePublished.extend({
   sourceId: z.string(),
 });
 
+/** Wording the site's page prints outside `const D`. A key the page adds or drops fails the extract. */
+export const PageNotes = z.strictObject({
+  /** Footnotes by measure id. */
+  measures: z.strictObject({ denial: z.string().min(1), nobroadband: z.string().min(1), income: z.string().min(1) }),
+  residentsIncludingOtherRaces: z.string().min(1),
+  countingOtherRaces: z.string().min(1),
+  whoIsCounted: z.string().min(1),
+  reliability: z.string().min(1),
+});
+
+export type PageNotes = z.infer<typeof PageNotes>;
+
 const BwdpShape = SiteD.omit({ sources: true, library: true }).extend({
   measures: z.array(BwdpMeasure),
   published: z.array(BwdpPublished),
+  pageNotes: PageNotes,
 });
 
 type Figure = { v: number } | null | undefined;

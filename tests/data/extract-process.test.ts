@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import type { SiteData } from "../../src/data/site-schema.js";
+import { pageWith } from "../helpers/page.js";
 
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 const fixture = JSON.parse(readFileSync(join(repo, "tests/fixtures/site-D.json"), "utf8")) as SiteData;
@@ -30,7 +31,7 @@ test("a page that fails the audit writes nothing and exits non-zero", () => {
   const dir = copyRepo();
   mkdirSync(join(dir, "data/raw"), { recursive: true });
   const altered = { ...fixture, library: fixture.library.slice(1) };
-  writeFileSync(join(dir, "data/raw/index.html"), `<script>const D=${JSON.stringify(altered)};</script>`);
+  writeFileSync(join(dir, "data/raw/index.html"), pageWith(altered));
   const out = run(dir, "scripts/extract-site-data.ts");
   expect(out.status).toBe(1);
   expect(out.stderr).toContain("nothing was updated");

@@ -132,7 +132,7 @@ Claude's calls (not yet confirmed by Tarik; reject any of them):
   Coolify to build and release. Coolify's own "deploy on every push" stays off.
 - Rollback is Coolify's redeploy of the previous build.
 - Caddy, `docker-compose.yml`, `deploy.sh`, the SSH deploy workflow and the
-  new-server runbook are not used. They stay in `infra/` as reference.
+  new-server runbook are not used. They were removed from the repo in S2 and remain in its git history.
 - Connector ingest runs in GitHub Actions, not on the server, because of the disk.
 - CI runs on Node 22, matching the Docker image.
 - Linear issues per task are kept, as KICKOFF asks. Tarik must sign in to Linear
