@@ -1,9 +1,11 @@
-/** The MCP server: identity, instructions, and one registration rule for every tool. */
+/** The MCP server: identity, instructions, tools, prompts and resources. */
 import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Dataset } from "../data/load.js";
 import { errorOutput, SOURCE_DATA_NOTE, toToolResult, UNOFFICIAL } from "./envelope.js";
+import { registerPrompts } from "./prompts.js";
+import { registerResources } from "./resources.js";
 import { TOOLS } from "./tools/index.js";
 import { ANNOTATIONS, type ToolDef } from "./tools/tool-def.js";
 
@@ -41,5 +43,7 @@ export function createServer(ds: Dataset, tools: readonly ToolDef[] = TOOLS): Mc
     server.registerTool(name, { title, description, inputSchema, annotations: ANNOTATIONS },
       (input: unknown) => call(ds, tool, input));
   }
+  registerPrompts(server);
+  registerResources(server, ds);
   return server;
 }
