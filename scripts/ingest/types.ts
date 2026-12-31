@@ -12,7 +12,10 @@ export type FetchCtx = {
   now: Date;
 };
 
-/** One answer from a source, as received. */
+/**
+ * One answer from a source, as received. `url` is the address WITHOUT its query: keys travel
+ * in the query, and this value ends up in reports and links.
+ */
 export type RawArtifact = { url: string; body: string; fetchedAt: string };
 
 export type Group = "b" | "pb" | "all" | "h" | "a" | "w" | "us";
