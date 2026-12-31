@@ -56,7 +56,7 @@
 
 **Linear:** to create (S2.2)
 
-- [ ] **Step 1:** Claude gives Tarik the exact clicks: repo Settings, Branches, Add rule for `main`, require a pull request, require the status check `check`, do not allow bypass.
+- [ ] **Step 1:** Claude gives Tarik the exact clicks: repo Settings, Branches, Add rule for `main`, require a pull request, require the status check `check`, require the branch to be up to date before merging, do not allow bypass. "Up to date" matters: it means the exact code that lands on `main` is the code the check ran on.
 - [ ] **Step 2:** Claude verifies read-only: `gh api repos/tmoody1973/bwdp-mcp/branches/main/protection` lists `check` as required.
 - [ ] **Step 3:** Claude tries `git push origin main` with an empty commit. Expected: refused.
 
@@ -67,7 +67,7 @@
 **Files:** Modify `src/server/http.ts`, `src/main.ts`, `src/server/envelope.ts`, `scripts/extract-site-data.ts`, `scripts/lib/*`, `src/data/site-schema.ts`, the three tools that print site notes, `tests/server/http.test.ts`, `tests/contract.test.ts`, `docs/TECH_SPEC.md` 7.1. Regenerate `data/` with the extract script only.
 
 - [ ] **Step 1 (test first):** A request to `/mcp` whose `Host` is not the configured public host or localhost gets 403 and no tool runs. A request whose `Origin` header is present and not allowed gets 403. A request with no `Origin` (every non-browser client) still works.
-- [ ] **Step 2:** Implement with the SDK's own host validation (look up `allowedHosts` for `@modelcontextprotocol/express` 2.0.3 first). Allowed hosts come from `PUBLIC_SERVER_URL` plus localhost. `PUBLIC_SERVER_URL` is required when `NODE_ENV=production`; a missing or invalid value exits 1 without echoing it.
+- [ ] **Step 2:** Implement with the SDK's own host validation (look up `allowedHosts` for `@modelcontextprotocol/express` 2.0.3 first). Allowed hosts come from `PUBLIC_SERVER_URL` plus localhost. `readConfig` in `src/server/http.ts` already requires an `https:` `PUBLIC_SERVER_URL` when `NODE_ENV=production`; keep that and derive the allowed host from it.
 - [ ] **Step 3:** CORS decision, recorded as `docs/decisions/010-*.md`. Recommended: keep `Access-Control-Allow-Origin: *` with no credentials, because the data is public and read-only and the server holds no login. The decision entry states the cost.
 - [ ] **Step 4 (test first):** A tool call with a wrong-typed argument returns an error whose text ends with the unofficial notice, and for `find_help` includes the 988 line. Implement by wrapping argument validation where every tool routes through.
 - [ ] **Step 5 (test first):** The server refuses to start when `data/bwdp.json` does not match the checksum in `data/build.json`.
@@ -84,7 +84,7 @@
 - [ ] **Step 1:** `.dockerignore` excludes `.git`, `node_modules`, `tests`, `docs`, `plans`, `.claude`, `.github`, `data/raw`, and every dot-folder of local tools.
 - [ ] **Step 2:** `Dockerfile`: multi-stage on `node:22-slim`; production dependencies only in the final stage; copies `dist/` and the three generated files under `data/` (not `data/raw`); runs as a non-root user; `ARG GIT_COMMIT` passed to the process; `HEALTHCHECK` on `/healthz`; `CMD ["node","dist/main.js"]`.
 - [ ] **Step 3:** With Docker running locally: `docker build -t bwdp-mcp:test .` Expected: succeeds; `docker image ls` shows under 200 MB.
-- [ ] **Step 4:** `docker run --rm -d -p 127.0.0.1:3901:3001 --memory 512m -e NODE_ENV=production -e PUBLIC_SERVER_URL=http://localhost:3901 bwdp-mcp:test`, then `curl -fsS localhost:3901/healthz` and one `tools/list` through a real client. Expected: both answer; `docker inspect` shows `healthy`; the process is not root. Stop the container.
+- [ ] **Step 4:** `docker run --rm -d -p 127.0.0.1:3901:3001 --memory 512m -e NODE_ENV=production -e PUBLIC_SERVER_URL=https://localhost:3901/mcp bwdp-mcp:test` (production refuses an `http:` public address; the local `curl` itself still uses plain HTTP), then `curl -fsS localhost:3901/healthz` and one `tools/list` through a real client. Expected: both answer; `docker inspect` shows `healthy`; the process is not root. Stop the container.
 - [ ] **Step 5:** Pull request; `check` green; merge.
 
 ### Task 5: Create the app in Coolify (changes the production box: needs Tarik's yes)
@@ -92,7 +92,7 @@
 **Linear:** to create (S2.5)
 
 - [ ] **Step 1:** Claude records the box's disk and memory use (read-only) as the "before" numbers.
-- [ ] **Step 2:** Tarik creates the app in Coolify with the values Claude lists, or says yes to Claude driving the Coolify dashboard through his signed-in browser. Values: source = public repository `https://github.com/tmoody1973/bwdp-mcp`, branch `main`; build pack = Dockerfile; Ports Exposes = `3001`; no host port mapping; domain = `https://bwdp.moodyco.dev`; Auto deploy = Manual deployments only; dashboard health check disabled so the Dockerfile's is used; memory limit `512m`; environment: `NODE_ENV=production`, `PUBLIC_SERVER_URL=https://bwdp.moodyco.dev`, `TRUST_PROXY_HOPS=1`, `PORT=3001`.
+- [ ] **Step 2:** Tarik creates the app in Coolify with the values Claude lists, or says yes to Claude driving the Coolify dashboard through his signed-in browser. Values: source = public repository `https://github.com/tmoody1973/bwdp-mcp`, branch `main`; build pack = Dockerfile; Ports Exposes = `3001`; no host port mapping; domain = `https://bwdp.moodyco.dev`; Auto deploy = Manual deployments only; dashboard health check disabled so the Dockerfile's is used; memory limit `512m`; environment: `NODE_ENV=production`, `PUBLIC_SERVER_URL=https://bwdp.moodyco.dev/mcp`, `TRUST_PROXY_HOPS=1`, `PORT=3001`.
 - [ ] **Step 3:** Tarik presses Deploy once.
 - [ ] **Step 4:** Claude verifies from outside the box and shows the output: the certificate is issued by Let's Encrypt; `curl -fsS https://bwdp.moodyco.dev/healthz` returns the four fields plus `commit`; a real MCP client lists 13 tools; port 3001 on the box's public address is closed.
 - [ ] **Step 5:** Claude records the "after" disk and memory numbers. If disk passes 88%, stop and tell Tarik before anything else is built.
@@ -104,7 +104,7 @@
 - [ ] **Step 1:** From this Mac, 200 requests with a different forged `X-Forwarded-For` each. Expected: 60 answered, 140 refused with 429. If more pass, Traefik is passing the caller's claim through: stop, set the app to the correct trust setting, and repeat.
 - [ ] **Step 2:** A bundled request (array body) and the stray-byte content type. Expected: 400 or 415, under 1 KB back.
 - [ ] **Step 3:** A request with `Host: evil.example` and one with `Origin: https://evil.example`. Expected: 403.
-- [ ] **Step 4:** Read-only on the box: list the containers that share the app's network. Record the list in `docs/decisions/011-*.md` with what it means: any of them could reach the port directly and choose its own address.
+- [ ] **Step 4:** Read-only on the box: list the containers that share the app's network. If any container other than Traefik shares it, that container could reach the port directly and choose its own address, which TECH_SPEC 7.1 does not allow at launch. **Stop and tell Tarik** with the options (a network of its own for this app, or accepting the risk in writing). Record the list and the outcome in `docs/decisions/011-*.md`. The task is not complete until the app is isolated or Tarik has accepted the risk.
 - [ ] **Step 5:** A slow request that never finishes its body, and a 2 MB body. Record what Traefik does with each.
 - [ ] **Step 6:** Write the results into `docs/TECH_SPEC.md` 7.1, replacing "Deferred to S2" with what was verified and on what date.
 
@@ -115,9 +115,9 @@
 **Files:** Replace `.github/workflows/deploy.yml`.
 
 - [ ] **Step 1:** Tarik creates a Coolify API token with only the `deploy` permission and adds two GitHub repository secrets himself: `COOLIFY_DEPLOY_URL` (the app's deploy webhook address from Coolify) and `COOLIFY_TOKEN`. Claude gives the exact screens and never sees the values.
-- [ ] **Step 2:** `deploy.yml`: runs after the `ci` workflow completes successfully on `main` (`workflow_run`), and by hand. One step: `curl --fail --request POST "$COOLIFY_DEPLOY_URL" --header "Authorization: Bearer $COOLIFY_TOKEN"`, with both values from secrets. `concurrency` group so two deploys never overlap.
+- [ ] **Step 2:** `deploy.yml`: runs after the `ci` workflow completes successfully on `main` (`workflow_run`), and by hand. `concurrency` group so two deploys never overlap. Steps, in order: (a) find the commit at the tip of `main` and confirm the `ci` run for that exact commit succeeded; if not, stop without deploying. This applies to hand runs too. (b) If the commit that triggered this run is no longer the tip, stop: the newer commit's own run will deploy. (c) `curl --fail --request POST "$COOLIFY_DEPLOY_URL" --header "Authorization: Bearer $COOLIFY_TOKEN"`, both values from secrets. (d) Poll `/healthz` until its `commit` equals the tested commit; if it shows any other commit after 10 minutes, fail the run loudly. Why this is enough: Coolify builds whatever is at the tip of `main` and the deploy call cannot name a commit with a deploy-only token, so the guarantee comes from Task 2 (nothing lands on `main` untested) plus (d) (the run goes red if what is live is not what was tested).
 - [ ] **Step 3:** Merge a harmless pull request. Expected: `ci` green, then `deploy` runs, then `/healthz` shows the new `commit`.
-- [ ] **Step 4:** Confirm from the Task 1 broken-test pull request, or a new one, that a red check starts no deploy.
+- [ ] **Step 4:** Confirm from a pull request with a broken test that a red check starts no deploy, and that a hand run of `deploy` while the tip's check is red also refuses.
 
 ### Task 8: Roll back once on purpose
 
@@ -134,8 +134,8 @@
 
 **Files:** Create `.github/workflows/site-check.yml`. Delete `.github/workflows/ingest-live.yml` (S4 replaces it).
 
-- [ ] **Step 1:** Workflow runs nightly and by hand: `pnpm extract --fetch`, then `pnpm check`. If any file under `data/` or `tests/fixtures/` changed, it opens a pull request titled with the date, listing how many figures changed, for Tarik to approve. It never pushes to `main`.
-- [ ] **Step 2:** Prove it by hand-running the workflow on a branch where one fixture value was altered first. Expected: a pull request appears with that one difference.
+- [ ] **Step 1:** Workflow runs nightly and by hand: `pnpm extract --fetch`. Decide "changed" from content only: compare the new `data/bwdp.json` checksum and the source list with the committed ones, ignoring the copy timestamp and `lastIngested` dates, which change on every run. If nothing changed, discard the files and open nothing. If content changed, open a pull request titled with the date, listing how many figures changed, for Tarik to approve. Then run `pnpm check`: a failure does not block opening the pull request (a changed figure is expected to fail a golden test), and the pull request's own `check` shows the failure. It never pushes to `main`.
+- [ ] **Step 2:** Prove it by hand-running the workflow on a branch where one fixture value was altered first. Expected: a pull request appears with that one difference, even though its `check` is red. A hand run with nothing altered opens nothing.
 
 ### Task 10: Try it in real AI apps
 
