@@ -18,6 +18,15 @@ function objectEnd(text: string, start: number): number {
 
 /** Parses the `const D={...}` blob out of the site page. The page is untrusted: JSON.parse only. */
 export function extractD(html: string): unknown {
+  try {
+    return parseD(html);
+  } catch (cause) {
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    throw new Error(`The site's page changed shape, so nothing was updated. Detail: ${detail}`, { cause });
+  }
+}
+
+function parseD(html: string): unknown {
   const match = MARKER.exec(html);
   if (!match) throw new Error("const D not found");
   const start = match.index + match[0].length - 1;

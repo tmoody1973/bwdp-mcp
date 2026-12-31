@@ -20,6 +20,12 @@ function copyRepo(): string {
 const run = (dir: string, script: string) =>
   spawnSync(join(repo, "node_modules/.bin/tsx"), [join(dir, script)], { encoding: "utf8" });
 
+test("a missing downloaded page says what to run", () => {
+  const out = run(copyRepo(), "scripts/extract-site-data.ts");
+  expect(out.status).toBe(1);
+  expect(out.stderr).toContain("run `pnpm extract --fetch` first");
+});
+
 test("a page that fails the audit writes nothing and exits non-zero", () => {
   const dir = copyRepo();
   mkdirSync(join(dir, "data/raw"), { recursive: true });

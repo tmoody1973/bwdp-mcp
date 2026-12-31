@@ -24,15 +24,27 @@ const RAW = path("data/raw/index.html");
 const FETCHED_AT = path("data/raw/fetched-at.txt");
 const FIXTURE = path("tests/fixtures/site-D.json");
 
+const SHOWN_PROBLEMS = 5;
+
 const serialize = (value: unknown) => JSON.stringify(value, null, 1) + "\n";
 
-/** Throws with every failing path. Returns the input itself, so parsing never reorders the output. */
-function check<T>(label: string, schema: z.ZodType<T>, value: T): T {
+function notUpdated(what: string, problems: readonly string[]): Error {
+  const more = problems.length - SHOWN_PROBLEMS;
+  const lines = [...problems.slice(0, SHOWN_PROBLEMS), ...(more > 0 ? [`and ${more} more`] : [])];
+  return new Error(`${what}, so nothing was updated:\n${lines.map((l) => `  ${l}`).join("\n")}`);
+}
+
+/** Throws naming the first failing paths. Returns the parsed value. */
+function parse<T>(label: string, schema: z.ZodType<T>, value: unknown): T {
   const parsed = schema.safeParse(value);
-  if (!parsed.success) {
-    const issues = parsed.error.issues.map((i) => `  ${i.path.join(".") || "(root)"}: ${i.message}`);
-    throw new Error(`${label} does not match its schema:\n${issues.join("\n")}`);
-  }
+  if (parsed.success) return parsed.data;
+  const issues = parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`);
+  throw notUpdated(label, issues);
+}
+
+/** Like `parse`, but returns the input itself, so parsing never reorders the output. */
+function check<T>(label: string, schema: z.ZodType<T>, value: T): T {
+  parse(`${label} does not match its schema`, schema, value);
   return value;
 }
 
@@ -43,9 +55,7 @@ function buildOutputs(site: SiteData, copiedAt: string) {
   const data = check("bwdp.json", Bwdp, normalizeBwdp(reduced, (row) => resolve(row)));
   const sources = check("sources.json", SourcesFile, buildSources(reduced, copiedAt));
   const problems = auditSources(sources, data);
-  if (problems.length > 0) {
-    throw new Error(`The source audit failed, so nothing was updated:\n  ${problems.join("\n  ")}`);
-  }
+  if (problems.length > 0) throw notUpdated("The source audit failed", problems);
   const dataText = serialize(data);
   const build = check("build.json", BuildFile, {
     buildId: `${copiedAt.slice(0, 10).replaceAll("-", ".")}-1`,
@@ -75,12 +85,8 @@ interface ExtractOptions {
 
 export function runExtract({ html, outDir, fixturePath, copiedAt }: ExtractOptions): BuildFile {
   // SiteD's output is what gets written: the fixture and data keep its key order.
-  const parsed = SiteD.safeParse(extractD(html));
-  if (!parsed.success) {
-    const issues = parsed.error.issues.map((i) => `  ${i.path.join(".") || "(root)"}: ${i.message}`);
-    throw new Error(`the page no longer matches SiteD:\n${issues.join("\n")}`);
-  }
-  const { build, files, fixtureText } = buildOutputs(parsed.data, copiedAt);
+  const site = parse("the page no longer matches SiteD", SiteD, extractD(html));
+  const { build, files, fixtureText } = buildOutputs(site, copiedAt);
   mkdirSync(outDir, { recursive: true });
   for (const [name, text] of Object.entries(files)) writeFileSync(join(outDir, name), text);
   mkdirSync(dirname(fixturePath), { recursive: true });
@@ -112,6 +118,7 @@ async function main(args: string[]): Promise<void> {
   const unknown = args.filter((arg) => arg !== "--fetch");
   if (unknown.length > 0) throw new Error(`unknown argument: ${unknown.join(" ")}`);
   if (args.includes("--fetch")) await download();
+  if (!existsSync(RAW)) throw new Error("No downloaded page at data/raw/index.html: run `pnpm extract --fetch` first");
   const build = runExtract({
     html: readFileSync(RAW, "utf8"),
     outDir: path("data"),
