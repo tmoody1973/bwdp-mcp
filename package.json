@@ -8,9 +8,10 @@
   },
   "packageManager": "pnpm@10.19.0",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
-    "start": "tsx src/main.ts",
-    "build": "tsc -p tsconfig.build.json",
+    "dev": "vite build --logLevel warn 1>&2 && tsx watch src/main.ts",
+    "start": "vite build --logLevel warn 1>&2 && tsx src/main.ts",
+    "build": "tsc -p tsconfig.build.json && pnpm build:views",
+    "build:views": "vite build",
     "check": "tsc --noEmit && eslint . && vitest run",
     "test": "vitest run",
     "extract": "tsx scripts/extract-site-data.ts",

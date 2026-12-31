@@ -27,6 +27,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The tests that start the real server need the panel files in dist/views.
+      - run: pnpm build:views
       - run: pnpm check
       - run: pnpm audit:sources
       - run: pnpm build

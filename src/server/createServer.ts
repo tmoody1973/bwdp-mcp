@@ -1,5 +1,6 @@
 /** The MCP server: identity, instructions, tools, prompts and resources. */
 import { readFileSync } from "node:fs";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer, type StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { logSafe } from "./log-safe.js";
@@ -9,6 +10,7 @@ import { registerPrompts } from "./prompts.js";
 import { registerResources } from "./resources.js";
 import { TOOLS } from "./tools/index.js";
 import { ANNOTATIONS, type ToolDef } from "./tools/tool-def.js";
+import { registerViews, VIEW_URIS, type ViewOptions } from "./views.js";
 
 const { version } = z.object({ version: z.string() })
   .parse(JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")));
@@ -53,17 +55,20 @@ async function call(ds: Dataset, tool: ToolDef, input: unknown) {
   }
 }
 
-export function createServer(ds: Dataset, tools: readonly ToolDef[] = TOOLS): McpServer {
+export function createServer(ds: Dataset, opts: ViewOptions, tools: readonly ToolDef[] = TOOLS): McpServer {
   const server = new McpServer(
     { name: "bwdp", title: "Black Wisconsin Data", version },
     { instructions: instructions(ds) },
   );
   for (const tool of tools) {
-    const { name, title, description, inputSchema } = tool;
-    server.registerTool(name, { title, description, inputSchema: listedOnly(inputSchema), annotations: ANNOTATIONS },
-      (input: unknown) => call(ds, tool, input));
+    const { name, title, description, inputSchema, view } = tool;
+    const config = { title, description, inputSchema: listedOnly(inputSchema), annotations: ANNOTATIONS };
+    const run = (input: unknown) => call(ds, tool, input);
+    if (view) registerAppTool(server, name, { ...config, _meta: { ui: { resourceUri: VIEW_URIS[view] } } }, run);
+    else server.registerTool(name, config, run);
   }
   registerPrompts(server);
   registerResources(server, ds);
+  registerViews(server, opts);
   return server;
 }

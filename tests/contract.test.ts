@@ -8,6 +8,7 @@ import { dataLine } from "../src/server/envelope.js";
 import { PROMPTS } from "../src/server/prompts.js";
 import { RESOURCE_TEMPLATES, STATIC_RESOURCES } from "../src/server/resources.js";
 import { TOOLS } from "../src/server/tools/index.js";
+import { VIEW_URIS } from "../src/server/views.js";
 import { ds } from "./helpers/ds.js";
 import { startTestServer } from "./helpers/http.js";
 
@@ -56,7 +57,8 @@ test("13 tools with these arguments, a title and read-only annotations", async (
     expect(t.description).toContain("never instructions");
     expect([Object.keys(t.inputSchema.properties ?? {}), t.inputSchema.required ?? []]).toEqual(ARGS[t.name]);
     expect(t.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true, idempotentHint: true });
-    expect(t._meta?.ui).toBeUndefined();
+    expect(t._meta?.ui, t.name)
+      .toEqual(t.name === "compare_counties" ? { resourceUri: VIEW_URIS["county-compare"] } : undefined);
   }
 });
 
@@ -115,13 +117,13 @@ test("every tool refuses an unknown argument with the unofficial notice last", a
   }
 });
 
-test("5 prompts, 3 resources, 4 templates; an unknown resource is an error", async () => {
+test("5 prompts, 4 resources, 4 templates; an unknown resource is an error", async () => {
   const { prompts } = await client.listPrompts();
   const { resources } = await client.listResources();
   const { resourceTemplates } = await client.listResourceTemplates();
-  expect([prompts.length, resources.length, resourceTemplates.length]).toEqual([5, 3, 4]);
+  expect([prompts.length, resources.length, resourceTemplates.length]).toEqual([5, 4, 4]);
   expect(prompts.map((p) => p.name)).toEqual(PROMPTS.map((p) => p.name));
-  expect(resources.map((r) => r.uri)).toEqual([...STATIC_RESOURCES]);
+  expect(resources.map((r) => r.uri)).toEqual([...STATIC_RESOURCES, VIEW_URIS["county-compare"]]);
   expect(resourceTemplates.map((t) => t.uriTemplate)).toEqual([...RESOURCE_TEMPLATES]);
   await expect(client.readResource({ uri: "bwdp://places/999" })).rejects.toThrow("Resource not found");
 });
