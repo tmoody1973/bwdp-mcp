@@ -12,11 +12,16 @@ const MAX_CANDIDATES = 5;
 export const trialCity = (ds: Dataset, input: string): string | undefined =>
   ds.bwdp.trials.cities.find((city) => city.toLowerCase() === input.trim().toLowerCase());
 
+/** Enough shared letters to suggest a city: three would offer Chilton for Chicago. */
+const SHARED_START = 4;
+const bare = (text: string): string => text.toLowerCase().replace(/[\s.-]/g, "");
+
 /** Suggestions only, for a city that matched nothing: nothing is ever searched with them. */
 export function similarCities(ds: Dataset, input: string): string[] {
-  const start = input.trim().toLowerCase().slice(0, 3);
-  if (start.length < 3) return [];
-  return ds.bwdp.trials.cities.filter((city) => city.toLowerCase().startsWith(start)).slice(0, MAX_CANDIDATES);
+  const typed = bare(input);
+  if (typed.length < 3) return [];
+  const start = typed.slice(0, SHARED_START);
+  return ds.bwdp.trials.cities.filter((city) => bare(city).startsWith(start)).slice(0, MAX_CANDIDATES);
 }
 
 /** The fifth stored item is a date the site never shows or explains, so it is left out. */

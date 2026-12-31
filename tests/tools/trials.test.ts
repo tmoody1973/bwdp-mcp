@@ -37,11 +37,21 @@ test("unknown city offers candidates", () => {
   expect(o.text).toContain(COPY);
 });
 
-test("a city with nothing like it lists every city", () => {
-  const o = run({ city: "Zzyzx" });
+test.each(["Zzyzx", "Chicago"])("a city with nothing like %s says so and lists every city", (typed) => {
+  const o = run({ city: typed });
   expect(o.isError).toBe(true);
+  expect(o.text).toContain(`No stored city starts like "${typed}".`);
+  expect(o.text).not.toContain("Did you mean");
   for (const city of cities) expect(o.text).toContain(city);
 });
+
+test.each([["Lacrosse", "La Crosse"], ["fond-du-lac", "Fond du Lac"], ["eauclaire", "Eau Claire"]])(
+  "%s is refused and %s suggested", (typed, city) => {
+    const o = run({ city: typed });
+    expect(o.isError).toBe(true);
+    expect(o.envelope.studies).toBeUndefined();
+    expect(o.text).toContain(`Did you mean: ${city}?`);
+  });
 
 test("no status argument exists", () => {
   expect(Object.keys(searchClinicalTrials.inputSchema.shape)).toEqual(["condition", "city", "limit"]);
@@ -60,22 +70,37 @@ test("the copy date follows the headline of every answer", () => {
   }
 });
 
-test("ends with the site's words, the source and the data line", () => {
-  const tail = lines({}).slice(-3);
-  expect(tail[0]).toBe("Open to everyone who qualifies. Copied from ClinicalTrials.gov by the site on "
-    + `${day}. Studies open and close often, so confirm on the study page.`);
-  expect(tail[1]).toBe("Source: ClinicalTrials.gov. https://clinicaltrials.gov/");
-  expect(tail[2]).toMatch(/^Data: site build /);
+const CLOSING = "Open to everyone who qualifies. Copied from ClinicalTrials.gov by the site on "
+  + `${day}. Studies open and close often, so confirm on the study page.`;
+const SOURCE = "Source: ClinicalTrials.gov. https://clinicaltrials.gov/";
+
+test("the site's words follow the study list, and the enrollment table comes last", () => {
+  const all = lines({});
+  const at = all.indexOf(CLOSING);
+  expect(all[at - 1]).toBe(`https://clinicaltrials.gov/study/${studies[19]![0]}`);
+  expect(all[at + 1]).toBe(SOURCE);
+  expect(all[at + 2]).toMatch(/^Data: site build /);
+  expect(all[at + 3]).toBe("### Who joined studies held only in Wisconsin");
+  expect(all.at(-1)).toBe('The site records the newest data from this source as "through 2026".');
 });
 
-test.each(["suicide", "Suicidal thoughts", "crisis", "overdose", "self-harm"])("988 for %s", (condition) => {
+test("a zero-match answer has no open-to-everyone line", () => {
+  const o = run({ condition: "zzzz" });
+  expect(o.text).not.toContain("Open to everyone");
+  expect(o.text).not.toContain("study page");
+  for (const part of [COPY, "0 of 890", "Search ClinicalTrials.gov:", SOURCE, "### Who joined"]) {
+    expect(o.text).toContain(part);
+  }
+});
+
+test.each(["suicide", "Suicidal", "crisis", "overdose", "overdoses", "self-harm", "self harm", "self-harming"])("988 for %s", (condition) => {
   expect(lines({ condition })[2]).toBe(CRISIS);
   expect(run({ condition }).envelope.caveats).toContain(CRISIS);
   expect(run({ condition, city: "Nowhere" }).text).toContain(CRISIS);
 });
 
-test("no 988 line for other searches", () => {
-  expect(run({ condition: "asthma" }).text).not.toContain("988");
+test.each(["asthma", "cancer"])("no 988 line for %s", (condition) => {
+  expect(run({ condition }).text).not.toContain("988");
 });
 
 test("a search with no match is plain and guesses nothing", () => {

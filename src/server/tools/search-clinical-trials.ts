@@ -16,7 +16,8 @@ const inputSchema = z.strictObject({
 
 /** As the site's own list does; the structured data keeps every site. */
 const SITES_SHOWN = 3;
-const CRISIS_WORDS = /\b(suicide|suicidal|crisis|overdose|self-harm)\b/i;
+/** Stems, so "overdoses", "self harm" and "self-harming" count too. */
+const CRISIS_WORDS = /suicid|crisis|overdos|self[\s-]?harm/i;
 const CRISIS = "If you or someone you know is struggling, call or text 988, any time.";
 const MAX_ANSWER = 40_000;
 
@@ -48,7 +49,8 @@ function unknownCity(ds: Dataset, query: Record<string, unknown>, city: string, 
   const message = `${echo(city)} is not one of the ${cities.length} cities with a study site in the site's list.`;
   const candidates = similarCities(ds, city);
   const help = candidates.length > 0
-    ? `Did you mean: ${candidates.join(", ")}?` : `Cities listed: ${cities.join(", ")}.`;
+    ? `Did you mean: ${candidates.join(", ")}?`
+    : `No stored city starts like ${echo(city)}. Cities listed: ${cities.join(", ")}.`;
   return refuse(ds, query, message, under, help, candidates);
 }
 
@@ -84,17 +86,18 @@ function cutLine(shown: number, total: number): string {
     + "Add a condition or city, or raise limit (up to 50), to see others.";
 }
 
+/** The closing speaks of the listed studies, so it stays with them and the table of finished ones comes after. */
 function answerText(ds: Dataset, top: string, studies: Study[], total: number, tables: Table[]): string {
   const none = "No study in the site's copy matched. A condition must appear in these exact words in a study's "
     + "title or condition names. Search ClinicalTrials.gov: https://clinicaltrials.gov/";
-  const closing = `Open to everyone who qualifies. Copied from ClinicalTrials.gov by the site on ${
+  const closing = total === 0 ? "" : `Open to everyone who qualifies. Copied from ClinicalTrials.gov by the site on ${
     copiedDay(ds, "clinicaltrials-gov")}. Studies open and close often, so confirm on the study page.`;
   return [
     top,
     total === 0 ? none : cutLine(studies.length, total),
     ...studies.map(studyBlock),
+    [closing, "Source: ClinicalTrials.gov. https://clinicaltrials.gov/", dataLine(ds)].filter(Boolean).join("\n"),
     ...tables.map((table) => tableText(ds, table)),
-    [closing, "Source: ClinicalTrials.gov. https://clinicaltrials.gov/", dataLine(ds)].join("\n"),
   ].filter(Boolean).join("\n\n");
 }
 
