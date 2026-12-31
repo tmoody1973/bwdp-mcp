@@ -17,6 +17,10 @@ data/candidate/
 /infra/deploy.sh
 /infra/.env.example
 
+# pictures and traces from `pnpm test:views`
+tests/e2e/screenshots/
+test-results/
+
 # agent working files
 .claude/worktrees/
 .superpowers/
