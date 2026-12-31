@@ -54,7 +54,7 @@
 
 **Interfaces:**
 - Produces: `SourceConnector`, `RawArtifact`, `NormalizedRecord`, `ValidationReport` exactly as TECH_SPEC 6.2.
-- Produces: `LIVE_ENDPOINTS: readonly { id: string; sourceIds: string[]; urlPattern: RegExp; timeoutMs: 10000; maxBytes: 2097152; attribution: string }[]` and `allowedFetch(id: string, url: string, init?: RequestInit): Promise<Response>`, which throws on an unlisted address, a slow answer or an oversized one.
+- Produces: `LIVE_ENDPOINTS: readonly { id: string; sourceIds: string[]; urlPattern: RegExp; timeoutMs: 10000; maxBytes: 2097152; attribution: string }[]` and `allowedFetch(id: string, url: string, options?): Promise<string>` (the body as text), which throws on an unlisted address, a redirect, a non-200 answer, a slow answer or an oversized one. No error carries the query string.
 
 - [ ] **Step 1:** Failing tests: an unlisted address throws; a listed one passes through to a stubbed `fetch`; a body over 2 MB throws; an answer slower than 10 s throws.
 - [ ] **Step 2:** Implement. `pnpm audit:sources` gains a check that every entry's `sourceIds` exist in `data/sources.json`.
@@ -82,7 +82,7 @@
 - Produces: `data/checks.json` (committed, generated): `{ checkedAt: string; source: "acs-core"; findings: Finding[] }` with only outcome, ids and period for `site-withholds` rows (no Census value).
 - Produces: `data/candidate/acs-core-report.md` (not committed; attached to the pull request text).
 
-- [ ] **Step 1:** Failing tests, one per outcome, plus: a value is a match when the site's displayed figure and the Census figure agree at the site's displayed precision (percent to one decimal, dollars to the dollar).
+- [ ] **Step 1:** Failing tests, one per outcome, plus: a value is a match when the Census figure, rounded to the precision the site stores (four decimals for a rate and its margin, whole dollars for income), equals the site's stored figure exactly. Never compare displayed text: the site stores 0.0925 where the raw Census ratio may be 0.09246, and the two display differently.
 - [ ] **Step 2:** Implement. The report groups findings by outcome, differences first, in plain English, with both numbers and the table link.
 - [ ] **Step 3:** `pnpm check` passes. Commit.
 
@@ -111,6 +111,36 @@
 - [ ] **Step 1:** Run for real. Tarik reads the report and merges the pull request.
 - [ ] **Step 2:** Confirm on the live server that `get_measure own/state` carries the checked line.
 - [ ] **Step 3:** Add any differences to the note for Jason. Write the decision entry and a learning-log entry. Close the Linear issues with evidence.
+
+---
+
+## Changes after independent review (2026-12-31)
+
+An independent reviewer read this plan against the spec and the code. Each point below was checked against the code and is binding on the task named.
+
+**Task 3 (connector)**
+- `RawArtifact.url` and `source.url` never hold the query string. Links to tables are built the way `censusUrl` in `src/core/measures.ts` builds them.
+- Stop with a clear message if `meta.period` is not `2020-2024` or `meta.prior` is not `2015-2019`: the years `2024` and `2019` are fixed to those periods.
+- TECH_SPEC 6.2's "if `n < 100`, `q` is at least `care`" is not applied: connectors do not compute `q`. A value more than 5 times the margin away from the site's is flagged in the report; it does not stop the run.
+- Add a county parsing test (72 rows, three-digit place ids, no state row).
+
+**Task 4 (compare and report)**
+- Outcomes for missing site figures: a rate whose site value is `null` or `q: low` is `site-withholds`; `income` prior is `not-checked`. In both cases no Census value is written, to `checks.json` or to the report. Test that the report text for such a row contains no number.
+- Each finding stores the site's value, margin and period it was compared with.
+- The `Finding` type and its zod schema live in `src/data/checks-schema.ts`, not in `scripts/` (the build only compiles `src/`).
+- A test runs the whole job with a fake key and asserts that no file written and no line printed contains it.
+
+**Task 5 (answers)**
+- `data/checks.json` is added to `.dockerignore` and to the `Dockerfile` `COPY` line, and an empty valid one (`findings: []`) is committed in this task so the image builds before the first real run.
+- At load, a finding is dropped when its stored site value, margin or period no longer equals the current figure. The nightly site check can change a figure; an old "match" must not survive that.
+- A missing file means no value says it was checked. A malformed file stops start-up, like the other data files.
+- The sentence counts only figures that were compared and says what they are: `Checked against the Census Bureau's own data on <date>: the <n> Black-resident figures here match.` A difference names the measure, place and period.
+- Tests use a fixture checks file, never the real `data/checks.json`, so a data pull request cannot break them. Re-run the 40,000-character limit tests with checks present.
+- Update TECH_SPEC 7.3 and 12 and `docs/DESIGN_NOTES.md`: "checked" may be said only of a figure a connector has fetched and compared, with the date.
+
+**Task 6 (schedule)**
+- The key is set only on the step that fetches. The pull request text is the report, which is built without the key; cap it at 60,000 characters with a line saying it was cut.
+- Reuse one branch (`source-check/acs-core`) so unmerged pull requests do not pile up.
 
 ---
 

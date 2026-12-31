@@ -2,8 +2,7 @@
  * `pnpm audit:sources`: checks the committed source registry and every figure's
  * source pointer. Offline: it never opens a link.
  *
- * Not checked: the spec's `reportsBlackSeparately` field (the site does not publish it);
- * the live-endpoint allowlist is added with src/live/registry.ts in stage S4.
+ * Not checked: the spec's `reportsBlackSeparately` field (the site does not publish it).
  */
 import { readFileSync } from "node:fs";
 import type { Bwdp } from "../src/data/schema.js";
@@ -14,6 +13,7 @@ import {
   CITE_ONLY_TABLES,
   citeOnlyMatcher,
 } from "./lib/cite-only.js";
+import { LIVE_ENDPOINTS, type LiveEndpoint } from "../src/live/registry.js";
 import { isMain } from "./lib/is-main.js";
 
 const EXPECTED_TRACKED = 47;
@@ -134,6 +134,14 @@ function emptyProblems(bwdp: Bwdp): string[] {
 }
 
 /** Every problem found, in plain words. Empty when clean. */
+/** Every address the project may call must fill a source the site tracks. */
+export function liveEndpointProblems(tracked: ReadonlySet<string>, endpoints: readonly LiveEndpoint[] = LIVE_ENDPOINTS): string[] {
+  return endpoints.flatMap((e) => {
+    const unknown = e.sourceIds.filter((id) => !tracked.has(id));
+    return unknown.length === 0 ? [] : [`live endpoint "${e.id}" names a source that is not tracked: ${unknown.join(", ")}`];
+  });
+}
+
 export function auditSources(s: SourcesFile, bwdp: Bwdp): string[] {
   const empty = emptyProblems(bwdp);
   // The figure checks walk these lists, so stop here when one is missing.
@@ -148,6 +156,7 @@ export function auditSources(s: SourcesFile, bwdp: Bwdp): string[] {
     ...tableProblems(bwdp, cited),
     ...listProblems(bwdp, cited),
     ...recordProblems(bwdp, cited),
+    ...liveEndpointProblems(new Set(s.tracked.map((t) => t.id))),
   ];
 }
 
