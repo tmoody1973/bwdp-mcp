@@ -392,24 +392,35 @@ Mode counts: 9 live, 21 bulk, 17 manual. The audit script (`pnpm audit:sources`)
 
 ### 7.1 Transports and entry point
 
-```ts
-// src/main.ts (shape)
-import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
-import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node"; // used by statelessHandler
-import { createMcpExpressApp } from "@modelcontextprotocol/express";
+`src/main.ts` loads the dataset (from `data/` beside `src/` or `dist/`), then serves stdio with `--stdio` and HTTP otherwise. Both serve protocol eras 2025-11-25 and 2026-07-28, statelessly. All logging goes to stderr.
 
-if (process.argv.includes("--stdio")) {
-  await createServer(deps).connect(new StdioServerTransport());
-} else {
-  const app = createMcpExpressApp({ host: "0.0.0.0" });
-  app.use(cors({ origin: "*", allowedHeaders: ["*"], exposedHeaders: ["Mcp-Session-Id"] }));
-  app.get("/healthz", (_, res) => res.json({ ok: true, buildId: deps.build.buildId }));
-  app.all("/mcp", statelessHandler);   // new server + transport per request, like the SDK quickstart
-  app.listen(process.env.PORT ?? 3001);
-}
+```ts
+// src/server/http.ts (shape)
+const handler = createMcpHandler(() => createServer(ds), { maxRequestBodySize, onerror });
+const node = toNodeHandler(handler, { maxRequestBodySize, onerror });
+const mcp = createMcpExpressApp({ host: "0.0.0.0", jsonLimit: "1mb" });
+mcp.all("/mcp", (req, res) => node(req, res, req.body));
+
+const app = express();                 // outer app, so the limit runs before the body is read
+app.set("trust proxy", 1);             // one proxy (Coolify's) sits in front
+app.get("/healthz", openCors, health); // { ok, buildId, siteBuilt, tools }
+app.all("/mcp", openCors, logRequest, rateLimit, mcp);
+app.use(notFound);                     // plain 404
+app.use(failed);                       // fixed JSON-RPC error, detail to stderr
+
+// src/main.ts
+serveStdio(() => createServer(ds));    // --stdio
+createHttpApp(ds).listen(port, "0.0.0.0");
 ```
 
-The HTTP transport is stateless (`sessionIdGenerator: undefined`). Every tool is read-only, so no per-session state is needed. If sessions become necessary (for example, to remember a user's county), switch to session mode behind a flag.
+- **Routes.** `/mcp` (POST; other methods 405; OPTIONS is the CORS preflight) and `/healthz` (GET). Anything else is 404.
+- **CORS.** `origin: "*"`, `allowedHeaders: ["*"]`, `exposedHeaders: ["Mcp-Session-Id"]`, never credentials.
+- **Host and Origin.** Not validated in S1: the data is public and read-only, and the SDK warns on stderr.
+- **Bodies.** 1 MB at most.
+- **Settings.** `PORT` (default 3001). `PUBLIC_SERVER_URL` must be an `https:` address when `NODE_ENV=production`, or start-up stops.
+- **Stopping.** SIGINT or SIGTERM stops accepting, gives in-flight requests 5 seconds, then exits.
+- **Rate limit and log.** See section 12. The log line per `/mcp` request holds method, tool name, status, milliseconds and bytes sent, never arguments.
+- **stdio launch.** `pnpm -s start -- --stdio`; without `-s`, pnpm's banner breaks the protocol.
 
 ### 7.2 Server identity and instructions
 
