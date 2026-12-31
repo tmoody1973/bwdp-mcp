@@ -249,7 +249,7 @@ The site's compact shape (`b`, `pb`, `all`, `h`, `a`, `w`, `us`, `q`, `m`, `n`) 
 
 **Reliability.** Keep the site's `q` field as published. `care` renders an asterisk ("Use with caution"). `low` or `v == null` renders "Not available" and the value is excluded from rankings. Do not recompute `q` unless a Linear issue approves a method change.
 
-**Change significance (`explain_change`).** Let `d = v_now − v_prior`. Let `e = hypot(m_now, m_prior)`, where a missing margin counts as 0. The change is *significant* when `|d| > e`. The verdict text is "a real change" or "within the margin of error, so not a reliable change". Example: statewide poverty fell 4.0 points (31.3% → 27.3%); combined margin 1.44 points; significant. Unemployment fell 0.77 points; combined margin 0.85 points; not significant.
+**Change significance (`explain_change`).** Let `d = v_now − v_prior`. Let `e = hypot(m_now, m_prior)`, The change is *significant* when `|d| > e`. When either margin is missing or zero the change is not tested: it is reported as such, never as a margin of 0. The verdict text is "a real change" or "within the margin of error, so not a reliable change". Example: statewide poverty fell 4.0 points (31.3% → 27.3%); combined margin 1.44 points; significant. Unemployment fell 0.77 points; combined margin 0.85 points; not significant.
 
 **Gap (`calculate_gap`).** Let `best` be the county with the highest (or lowest, if lower is better) reliable estimate among counties with `black >= 1000`. Targets, in order: the best county, Black residents statewide (omitted when place is state), Black residents nationwide (`us`), everyone in the place, White residents in the place. For each target that is better than the current value, the estimate is `round(base_n × |target − current|)`. Otherwise the text is "Already there". When `base_n` is missing (for example, HMDA), the tool returns a rate-only answer and says so. Every gap result carries `isForecast: false` and the note: "This shows counts at a point in time. It is not a forecast."
 
@@ -392,24 +392,46 @@ Mode counts: 9 live, 21 bulk, 17 manual. The audit script (`pnpm audit:sources`)
 
 ### 7.1 Transports and entry point
 
-```ts
-// src/main.ts (shape)
-import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
-import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node"; // used by statelessHandler
-import { createMcpExpressApp } from "@modelcontextprotocol/express";
+`src/main.ts` loads the dataset (from `data/` beside `src/` or `dist/`), then serves stdio with `--stdio` and HTTP otherwise. Both serve protocol eras 2025-11-25 and 2026-07-28, statelessly. All logging goes to stderr.
 
-if (process.argv.includes("--stdio")) {
-  await createServer(deps).connect(new StdioServerTransport());
-} else {
-  const app = createMcpExpressApp({ host: "0.0.0.0" });
-  app.use(cors({ origin: "*", allowedHeaders: ["*"], exposedHeaders: ["Mcp-Session-Id"] }));
-  app.get("/healthz", (_, res) => res.json({ ok: true, buildId: deps.build.buildId }));
-  app.all("/mcp", statelessHandler);   // new server + transport per request, like the SDK quickstart
-  app.listen(process.env.PORT ?? 3001);
-}
+```ts
+// src/server/http.ts (shape)
+const handler = createMcpHandler(() => createServer(ds), { maxRequestBodySize, onerror });
+const node = toNodeHandler(handler, { maxRequestBodySize, onerror });
+const mcp = createMcpExpressApp({ host: "0.0.0.0", jsonLimit: "1mb" });
+mcp.all("/mcp", (req, res) => node(req, res, req.body));
+
+const app = express();                 // outer app, so the limit runs before the body is read
+app.set("trust proxy", trustProxyHops); // TRUST_PROXY_HOPS, default 0
+app.get("/healthz", openCors, health); // { ok, buildId, siteBuilt, tools }
+app.all("/mcp", openCors, logRequest, rateLimit, mcp);
+app.use(notFound);                     // plain 404
+app.use(failed);                       // fixed JSON-RPC error, detail to stderr
+
+// src/main.ts
+serveStdio(() => createServer(ds));    // --stdio
+createHttpApp(ds).listen(port, "0.0.0.0");
 ```
 
-The HTTP transport is stateless (`sessionIdGenerator: undefined`). Every tool is read-only, so no per-session state is needed. If sessions become necessary (for example, to remember a user's county), switch to session mode behind a flag.
+- **Routes.** `/mcp` (POST; other methods 405 with `Allow`; OPTIONS is the CORS preflight) and `/healthz` (GET). Anything else is 404. A JSON-RPC batch (array body) is refused with 400: one request is one call, so the rate limit means what it says. A POST whose body our parser did not read (not `application/json`) is refused with 415, so the SDK never parses a body itself.
+- **CORS.** `origin: "*"`, `allowedHeaders: ["*"]`, `exposedHeaders: ["Mcp-Session-Id"]`, never credentials.
+- **Host and Origin.** Not validated in S1: the data is public and read-only, and the SDK warns on stderr.
+- **Bodies.** 1 MB at most.
+- **Proxy trust.** The rate limit keys on the socket address unless `TRUST_PROXY_HOPS` (0 to 2, default 0) says how many proxies in front append to `X-Forwarded-For`.
+- **Settings.** `PORT` (default 3001). `PUBLIC_SERVER_URL` must be an `https:` address when `NODE_ENV=production`, or start-up stops.
+- **Stopping.** SIGINT or SIGTERM stops accepting, gives in-flight requests 5 seconds, then exits.
+- **Rate limit and log.** See section 12. The log line per `/mcp` request holds method, tool name, status, milliseconds and bytes sent, never arguments.
+- **stdio launch.** `pnpm -s start -- --stdio`; without `-s`, pnpm's banner breaks the protocol.
+
+**Deferred to S2 (must be done before the server is reachable from the internet)**
+
+- Host and Origin validation (`allowedHosts`).
+- A decision on CORS `*`.
+- The container port is not published; only the proxy reaches it.
+- `PUBLIC_SERVER_URL` is set in Coolify.
+- `TRUST_PROXY_HOPS=1` is set in Coolify.
+- Exactly one proxy is in front of the server.
+- No other container on the shared network can reach the port (unpublishing the port does not ensure this).
 
 ### 7.2 Server identity and instructions
 
@@ -439,27 +461,30 @@ Server `instructions` (short, shown to the model):
 Every tool returns `structuredContent` (the view's data contract) and a `content` text block (for non-UI hosts). Claude Code receives the `structuredContent` JSON as the tool result; the text block is used by every other host and by humans.
 
 ```ts
+type Unit = "rate" | "usd" | "count" | "percent" | "usd_millions" | "number";
+type Group = "black" | "prior" | "all" | "hispanic" | "asian" | "white" | "us";
+type EnvelopeValue = {
+  placeId: string; placeName: string; measureId: string; measureTitle: string; group: Group;
+  value: number | null; unit: Unit; display: string;
+  margin: number | null; reliability: "ok" | "care" | "low"; base: number | null;
+  source: { id: string; name: string; url: string; table?: string; period: string;
+            lastIngested: string; ingestKind: "site-copy" | "connector" };
+};
+type Cell = string | { t: string; u: string };   // a cell is text, or a link
 type Envelope = {
   view: "brief" | "county-compare" | "find-help" | "gap-calculator" | "sources" | "none";
-  query: Record<string, unknown>;          // echo of inputs, for the view's controls
-  headline: string;                        // one-sentence answer
-  values: Array<{
-    placeId: string; placeName: string; measureId: string; measureTitle: string;
-    group: "black" | "prior" | "all" | "hispanic" | "asian" | "white" | "us";
-    value: number | null; unit: "rate" | "usd" | "count";
-    display: string;                       // server-formatted, e.g. "27.3%"
-    margin: number | null; reliability: "ok" | "care" | "low";
-    base: number | null;
-    source: { id: string; name: string; url: string; table?: string; period: string; lastIngested: string | null };
-  }>;
-  change?: { delta: number; deltaDisplay: string; combinedMargin: number; significant: boolean; verdict: string };
-  rankings?: Array<{ placeId: string; placeName: string; display: string; value: number | null; reliability: string; base: number | null; excludedReason?: string }>;
+  query: Record<string, unknown>; headline: string; values: EnvelopeValue[];
+  change?: { delta: number; deltaDisplay: string; combinedMargin: number | null; significant: boolean | null; verdict: string };
+  rankings?: Array<{ rank: number | null; placeId: string; placeName: string; display: string; value: number | null;
+                     margin: number | null; reliability: string; base: number | null; excludedReason?: string }>;
   targets?: Array<{ label: string; display: string; estimate: number | null; estimateDisplay: string; alreadyThere: boolean }>;
-  programs?: Program[];
-  sources?: SourceRecord[];
-  tables?: Array<{ title: string; heads: string[]; rows: string[][] }>;
+  programs?: Array<{ area: string; need: string; name: string; link: string; whatItDoes: string; whoCanUse: string; cost: string; checked: string }>;
+  sources?: Array<Record<string, unknown>>;
+  tables?: Array<{ title: string; heads: string[]; rows: Cell[][]; note?: string; sources?: Array<{ t: string; u: string }> }>;
+  studies?: Array<{ nctId: string; title: string; conditions: string[]; url: string; sites: Array<{ name: string; city: string }> }>;
   caveats: string[];
-  dataStatus: { buildId: string; siteBuilt: string; copiedAt: string; newestData: Record<string, string>; stale: string[] };
+  dataStatus: { buildId: string; siteBuilt: string; copiedAt: string; stale: string[] };
+  unofficial: string;
   isForecast: false;
 };
 ```
@@ -476,7 +501,7 @@ Common conventions: ids are stable strings (`own`, `p:third-grade-reading`, `079
 |--:|---|---|---|---|
 | 1 | `list_catalog` | `{ topics?: string[] }` | topics (id, title, measureCount), measures (id, title, area, unit, better, source), places (id, name, black), counts | none |
 | 2 | `get_measure` | `{ measures: string[1..5], places: string[1..5], groups?: ("black"|"prior"|"all"|"hispanic"|"asian"|"white"|"us")[] = all }` | `values[]`, caveats | `brief` |
-| 3 | `compare_counties` | `{ measure: string, sort?: "asc"|"desc", minBlack?: number = 1000, onlyReliable?: boolean = false, limit?: number = 15, flagUnreliable?: boolean = true }` | `rankings[]` with `excludedReason` for small or unreliable counties, `values[]` for state | `county-compare` |
+| 3 | `compare_counties` | `{ measure: string, sort?: "asc"|"desc", minBlack?: number = 1000, onlyReliable?: boolean = false, limit?: number = 15 }` | `rankings[]` with `excludedReason` for small or unreliable counties, `values[]` for state | `county-compare` |
 | 4 | `explain_change` | `{ measure: string, place: string }` | `change`, `values[]` (prior + current), verdict, caveats | `brief` |
 | 5 | `calculate_gap` | `{ measure: string, place: string = "state", targets?: ("best_county"|"state"|"us"|"everyone"|"white")[] = all }` | `targets[]`, method note, `isForecast: false` | `gap-calculator` |
 | 6 | `get_topic_brief` | `{ topic: string, place?: string = "state" }` | featured stats (`values[]`), `tables[]`, next-step programs, trials or diaspora rows where relevant | `brief` |
@@ -505,7 +530,7 @@ Common conventions: ids are stable strings (`own`, `p:third-grade-reading`, `079
       "source": { "id": "acs-core", "name": "Census Bureau, American Community Survey", "table": "B17020B",
         "url": "https://data.census.gov/table/ACSDT5Y2024.B17020B?g=040XX00US55", "period": "2020-2024", "lastIngested": "2026-12-31T06:00:00Z" } }
   ],
-  "caveats": ["Counties with fewer than 1,000 Black residents are not ranked.", "Estimates marked care have wide margins of error."],
+  "caveats": ["Counties with fewer than 1,000 Black residents are not ranked.", "Figures marked \"use with caution\" carry the site's own reliability flag."],
   "dataStatus": { "buildId": "2026.12.31-1", "siteBuilt": "December 31, 2026", "copiedAt": "2026-12-31T06:00:00Z", "newestData": { "acs-core": "2020-2024" }, "stale": [] },
   "isForecast": false
 }
@@ -952,6 +977,16 @@ Also useful: a deny rule for edits to `data/bwdp.json` (regenerate only), and `/
 **S1.** 13 tools (`list_catalog`, `get_measure`, `compare_counties`, `explain_change`, `calculate_gap`, `get_topic_brief`, `find_help`, `find_business_support`, `search_sources`, `get_source`, `get_data_status`, `search_library`, `search_clinical_trials`) appear in MCP Inspector with titles, schemas, and annotations. Each returns text and structuredContent. `get_measure`, `compare_counties`, `explain_change`, and `calculate_gap` pass their golden cases. The five demo questions pass as tests, the golden-question suite is at 95% or better, and the PRD Case 7 text check passes. Prompts, resources, `/healthz`, and the rate limit are in place. Works in Claude Code over stdio.
 
 **S2.** `https://bwdp.moodyco.dev/mcp` is live through Coolify with `/healthz` green from an external check. A claude.ai custom connector runs the five demo moments. Deploy is gated on tests and rollback has been tried once. The nightly site-changed check runs. `ui.domain` computed for Claude. README with install commands for Claude Desktop, claude.ai, Claude Code, and ChatGPT.
+
+Before the server is reachable from the internet (section 7.1):
+
+- Host and Origin validation (`allowedHosts`).
+- A decision on CORS `*`.
+- The container port is not published; only the proxy reaches it.
+- `PUBLIC_SERVER_URL` is set in Coolify.
+- `TRUST_PROXY_HOPS=1` is set in Coolify.
+- Exactly one proxy is in front of the server.
+- No other container on the shared network can reach the port (unpublishing the port does not ensure this).
 
 **S3.** 5 views render in Claude Desktop, the basic host (360 px and 1280 px, no console or CSP errors), and claude.ai. Playwright matrix passes in light and dark. App tools `set_place` and `set_measure` work on claude.ai. Every view stays under the bundle budget with an empty CSP.
 

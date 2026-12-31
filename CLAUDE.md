@@ -8,7 +8,7 @@ docs/TECH_SPEC.md for contracts. Plan first in plan mode, then build each issue 
 - Check (must pass before any "done"): pnpm check   # tsc --noEmit && eslint . && vitest run
 - One test: pnpm vitest run tests/change.test.ts
 - Dev server: pnpm dev (HTTP on :3001/mcp)
-- Stdio server: pnpm start -- --stdio
+- Stdio server: pnpm -s start -- --stdio
 - Build views: pnpm build:views
 - Source audit (must pass): pnpm audit:sources
 - MCP Inspector: npx @modelcontextprotocol/inspector
@@ -28,7 +28,7 @@ docs/TECH_SPEC.md for contracts. Plan first in plan mode, then build each issue 
 ## Non-obvious decisions
 - SDK line: @modelcontextprotocol/server, /node, /express 2.x + @modelcontextprotocol/ext-apps 2.x (see package.json). Do not mix 1.x packages.
 - Reliability `q` is published by the site; do not recompute without a Linear-approved issue.
-- Small-county rule: "best county" needs black >= 1000 and q != "low".
+- Small-county rule: "best county" needs black >= 1000 and q == "ok" (the site's rule). Ties share a rank.
 - Significance: |now - prior| > hypot(m_now, m_prior).
 - View resource URIs carry a version (brief-v1.html); breaking changes get a new URI.
 - Cite-only is three sources (Pew, Williams Institute, 2020 U.S. Religion Census), checked by source wherever a record appears.
