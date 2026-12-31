@@ -58,16 +58,16 @@ export function conditionsTable(ds: Dataset): SiteTable {
 }
 
 /**
- * Rows that each name their own source. The table lists every source by name; when their links differ,
+ * Rows that each name their own source. The table lists every source; when their links differ,
  * the first cell of each row also links to that row's own.
  */
 export function cited(rows: { cells: [string, ...string[]]; source: SiteLink }[]): Pick<SiteTable, "rows" | "sources"> {
-  const names = new Map(rows.map(({ source }) => [source.t, source] as const));
+  const distinct = new Map(rows.map(({ source }) => [JSON.stringify([source.t, source.u]), source] as const));
   const mixed = new Set(rows.map(({ source }) => source.u)).size > 1;
   return {
     rows: rows.map(({ cells: [first, ...rest], source }): Cell[] =>
       [mixed ? { t: first, u: source.u } : first, ...rest]),
-    sources: [...names.values()],
+    sources: [...distinct.values()],
   };
 }
 
@@ -170,7 +170,8 @@ const TOPIC_TABLES: Record<string, (ds: Dataset) => SiteTable[]> = {
   faith: (ds) => fromRows(ds, "Religion of Black adults nationwide", ["Group", "Share"],
     ds.bwdp.tables.faith, (v) => `${v}%`, none, (y) => `${y}.`),
   lgbtq: (ds) => fromRows(ds, "LGBT adults in Wisconsin", ["All races", "Number"],
-    ds.bwdp.tables.lgbtq, num, none, (y) => `${y}.`),
+    ds.bwdp.tables.lgbtq, num, none,
+    (y) => `${y}. The same report has a figure for Black adults, but its range is too wide to use.`),
 };
 
 export const topicTables = (ds: Dataset, topicId: string): SiteTable[] =>

@@ -1,6 +1,6 @@
 /** get_topic_brief: one of the site's topic pages as a sourced summary. */
 import { z } from "zod";
-import { topicBrief } from "../../core/brief.js";
+import { byCountyMeasures, citedSources, hasNumbers, topicBrief } from "../../core/brief.js";
 import { noFigure } from "../../core/format.js";
 import { CONFIRM, programText } from "../../core/programs.js";
 import { citeOnly, type SiteTable } from "../../core/site-tables.js";
@@ -17,9 +17,32 @@ const inputSchema = z.strictObject({ topic: z.string(), place: z.string().option
 // The same sentence find_help's listings carry.
 const SCOPE = "The site does not sort programs by county. Some serve only certain areas; read each description.";
 
-function headlineFor(topic: Topic, place: Place, values: EnvelopeValue[]): string {
+/** With no figure to lead with, say where the figures are. "No figure" is only for a topic that has none. */
+function headlineWithout(ds: Dataset, topic: Topic, place: Place, tables: SiteTable[]): string {
+  if (hasNumbers(tables)) {
+    return `${topic.t} in ${place.name}: the site gives tables for this topic and no single headline figure.`;
+  }
+  const county = place.id !== "state";
+  const state = county ? topicBrief(ds, topic, ds.placeById.get("state")!) : undefined;
+  if (state && (state.values.length > 0 || hasNumbers(state.tables ?? []))) {
+    return `${topic.t}: not published for ${place.name}. Call again without a place for the statewide figures.`;
+  }
+  const cited = citedSources(ds, topic);
+  if (cited.length > 0) {
+    return `${topic.t}: the site cites these sources and this server does not copy their figures (not copied): `
+      + `${cited.map((r) => `${r.name}, ${r.pageUrl}`).join("; ")}.`;
+  }
+  const names = byCountyMeasures(ds, topic).join(", ");
+  if (!names) return noFigure(topic.t, place.name);
+  const only = `the site publishes this topic's measures by county only (${names}).`;
+  return county
+    ? `${topic.t}: not published for ${place.name}; ${only} Use compare_counties.`
+    : `${topic.t} in ${place.name}: ${only} Pass a county, or use compare_counties.`;
+}
+
+function headlineFor(ds: Dataset, topic: Topic, place: Place, values: EnvelopeValue[], tables: SiteTable[]): string {
   const v = values.find((value) => value.group === "black");
-  if (!v) return noFigure(topic.t, place.name);
+  if (!v) return headlineWithout(ds, topic, place, tables);
   const caution = v.reliability === "care" ? ", use with caution" : "";
   return `${topic.t} in ${place.name}: ${v.measureTitle} for Black residents: ${v.display} `
     + `(${v.source.period}${caution}).`;
@@ -61,7 +84,7 @@ export const getTopicBrief: ToolDef<typeof inputSchema> = {
 
     const brief = topicBrief(ds, topic.value, place.value);
     const { values, tables = [], programs = [], caveats } = brief;
-    const headline = headlineFor(topic.value, place.value, values);
+    const headline = headlineFor(ds, topic.value, place.value, values, tables);
     const blocks = [
       headline,
       values.length > 0 ? figureTable(values) : "",

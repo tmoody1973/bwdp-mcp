@@ -8,7 +8,7 @@ import {
 type Row = Dataset["bwdp"]["diaspora"][number];
 
 const WI = "Wisconsin";
-const HEADS = ["Group", "Residents", "Margin of error"];
+const ABROAD = "Born in another country";
 const CAR = /Jamaican|Haitian|Trinidadian|West Indian|Virgin|Barbadian|Bahamian|St\. Lucian/;
 const CB = /Caribbean|Dominican|Jamaica|Cuba|Haiti|Trinidad|Brazil/;
 const BIG = /^(African American|All )/;
@@ -23,14 +23,27 @@ const unique = (items: string[]): string[] => [...new Set(items)];
 const ofKind = (ds: Dataset, kind: string): Row[] => ds.bwdp.diaspora.filter((d) => d.k === kind);
 const statewide = (ds: Dataset, kind: string): Row[] => ofKind(ds, kind).filter((d) => d.p === WI);
 
-/** One of the site's boxes of groups. `label` is what the Group column shows. */
-function box(title: string, rows: Row[], note: string, label: (row: Row) => string = (row) => row.g): SiteTable[] {
+type Column = [head: string, cell: (row: Row) => string];
+
+const group = (row: Row): string => row.g;
+
+/**
+ * One of the site's boxes of groups. `label` is what the first column shows; the margin column is there
+ * only when some row stores a margin.
+ */
+function box(
+  title: string, rows: Row[], note: string, [heading, label]: Column = ["Group", group], extra: Column[] = [],
+): SiteTable[] {
   if (rows.length === 0) return [];
+  const columns: Column[] = [
+    ["Residents", count],
+    ...(rows.some((row) => row.m !== null)
+      ? [["Margin of error", (row: Row) => (row.m === null ? "" : `±${num(row.m)}`)] satisfies Column] : []),
+    ...extra,
+  ];
   return [{
-    title, heads: HEADS, note,
-    ...cited(rows.map((row) => ({
-      cells: [label(row), count(row), row.m === null ? "" : `±${num(row.m)}`], source: source(row),
-    }))),
+    title, heads: [heading, ...columns.map(([head]) => head)], note,
+    ...cited(rows.map((row) => ({ cells: [label(row), ...columns.map(([, cell]) => cell(row))], source: source(row) }))),
   }];
 }
 
@@ -44,6 +57,22 @@ function identityBoxes(ds: Dataset): SiteTable[] {
     ...box("African communities", small.filter((d) => !CAR.test(d.g)).slice(0, 14), largest),
     ...box("Caribbean communities", identity.filter((d) => CAR.test(d.g)), largest),
   ];
+}
+
+/** The two figures the site's opening sentence is built from, earlier one first. */
+function bornAbroad(ds: Dataset): SiteTable[] {
+  const rows = statewide(ds, "nativity").filter((d) => d.g === ABROAD).sort((a, b) => a.y.localeCompare(b.y));
+  return box("Black residents born in another country", rows, `${rows.map((d) => d.y).join(" and ")}.`,
+    ["Period", (row) => row.y]);
+}
+
+/** What the site's county page shows for this topic. */
+export function countyDiasporaTables(ds: Dataset, county: string): SiteTable[] {
+  const rows = ds.bwdp.diaspora.filter((d) => d.p === county && ((d.k === "identity" && BIG.test(d.g))
+    || (d.k === "nativity" && d.g === ABROAD && d.y === ds.bwdp.meta.period)));
+  return box("Communities", rows, "Groups are from the 2020 Census. People can count in more than one group.",
+    ["Group", (row) => (row.k === "nativity" ? "Black residents born in another country" : row.g)],
+    [["Period", (row) => row.y]]);
 }
 
 function originBoxes(ds: Dataset): SiteTable[] {
@@ -65,7 +94,7 @@ function originBoxes(ds: Dataset): SiteTable[] {
       `${period}. Ancestry people wrote in, whatever their race or birthplace.`),
     ...box("Black and Hispanic, by place", ofKind(ds, "afrolatino").slice(0, 6),
       `${period}. Counts only people who reported Black as their one race, so it is smaller than the count by origin.`,
-      (row) => row.p),
+      ["Group", (row) => row.p]),
   ];
 }
 
@@ -89,8 +118,9 @@ function refugeeTable(ds: Dataset): SiteTable[] {
   const years = unique(arrivals.map((d) => d.y))
     .filter((year) => arrivals.some((d) => d.y === year && d.g !== "South Africa"));
   const shown = arrivals.filter((d) => years.includes(d.y));
-  const first = shown[0];
-  if (!first) return [];
+  if (shown.length === 0) return [];
+  // One file per year: the columns, and the later years the note counts, each cite their own.
+  const files = new Map(arrivals.map((d) => [d.y, { t: `${d.s}, fiscal ${d.y}`, u: d.u }] as const));
   const later = arrivals.filter((d) => d.g === "South Africa" && !years.includes(d.y));
   const since = later.length === 0 ? "" : ` All arrivals since October 2025 (${
     later.map((d) => `${num(d.n)} in fiscal ${d.y}`).join(", ")
@@ -101,7 +131,7 @@ function refugeeTable(ds: Dataset): SiteTable[] {
     rows: unique(shown.map((d) => d.g)).map((g) =>
       [g, ...years.map((year) => count(shown.find((d) => d.y === year && d.g === g)))]),
     note: `These reports give nationality, not race.${since}`,
-    sources: [source(first)],
+    sources: [...files].sort(([a], [b]) => a.localeCompare(b)).map(([, file]) => file),
   }];
 }
 
@@ -125,6 +155,7 @@ function countyTable(ds: Dataset): SiteTable[] {
 
 export function diasporaTables(ds: Dataset): SiteTable[] {
   return [
+    ...bornAbroad(ds),
     ...identityBoxes(ds),
     ...originBoxes(ds),
     conditionsTable(ds),

@@ -6,6 +6,7 @@ import { ds } from "../helpers/ds.js";
 const brief = (topic: string, place?: string) => getTopicBrief.run(ds, { topic, place });
 const rows = (topic: string, title: string) => brief(topic).envelope.tables!.find((t) => t.title === title)!.rows;
 const topics = [...ds.topicById.keys()];
+const plain = (cells: (string | { t: string })[][]) => cells.map((r) => r.map((c) => (typeof c === "string" ? c : c.t)));
 const CITE_ONLY = ["pew-religious-landscape", "williams-institute", "us-religion-census-2020"]
   .map((id) => ds.trackedById.get(id)!);
 
@@ -36,7 +37,8 @@ test("colleges, professions, children", () => {
   expect(rows("families", "Who Black children live with")[0]).toEqual(["Two parents", "41,274"]);
 });
 test("diaspora tables", () => {
-  expect(rows("diaspora", "How people identified in 2020")[0]).toEqual(["African American", "265,380", ""]);
+  // No row stores a margin, so the column is dropped.
+  expect(rows("diaspora", "How people identified in 2020")[0]).toEqual(["African American", "265,380"]);
   expect(rows("diaspora", "Languages other than English spoken at home")[0]).toEqual(["Spanish", "10,570"]);
   expect(rows("diaspora", "Citizenship of Black residents born abroad")).toHaveLength(3);
   expect(rows("diaspora", "By county, 2020")).toHaveLength(15);
@@ -52,8 +54,13 @@ test("faith shows citations, not copied values", () => {
   expect(o.envelope.caveats.some((c) => c.includes("may be cited but not copied"))).toBe(true);
   expect(o.text).not.toContain("national figures on Black adults");
 });
-test("an empty topic says one thing", () => {
-  expect(brief("faith").envelope.headline).toBe("No figure is published for Faith in Wisconsin.");
+test("faith says its figures are cited, not copied, with names and links", () => {
+  for (const place of [undefined, "079"]) {
+    const { headline } = brief("faith", place).envelope;
+    expect(headline).toContain("this server does not copy their figures (not copied)");
+    for (const r of CITE_ONLY.filter((r) => r.topics.includes("faith")))
+      expect(headline).toContain(`${r.name}, ${r.pageUrl}`);
+  }
 });
 test("every value is cited, none from a cite-only source", () => {
   const values = topics.flatMap((id) => brief(id).envelope.values);
@@ -103,3 +110,78 @@ test("every topic and place stays under the size budget", () => {
   const longest = Math.max(...topics.flatMap((id) => places.map((place) => brief(id, place).text.length)));
   expect(longest).toBeLessThan(40_000);
 }, 60_000);
+
+const PLACES = [undefined, "079", "025", "051"];
+const headline = (topic: string, place?: string) => brief(topic, place).envelope.headline;
+const caveats = (topic: string, place?: string) => brief(topic, place).envelope.caveats;
+const calculated = (topic: string) => caveats(topic).filter((c) => c.includes("This server does not calculate."));
+
+test("no answer denies figures it prints", () => {
+  for (const topic of topics) for (const place of PLACES) {
+    const { envelope: e, text } = brief(topic, place);
+    const digits = e.tables!.some((t) => t.rows.some((r) => r.some((c) => /\d/.test(typeof c === "string" ? c : c.t))));
+    if (e.values.length > 0 || digits) expect(text, `${topic} ${place}`).not.toContain("No figure is published");
+  }
+});
+test("headlines say where the figures are", () => {
+  for (const topic of ["diaspora", "lgbtq"])
+    expect(headline(topic)).toMatch(/in Wisconsin: the site gives tables for this topic and no single headline figure\.$/);
+  expect(headline("safety")).toMatch(
+    /^Injury and Safety in Wisconsin: the site publishes this topic's measures by county only \(.+\)\. Pass a county, or use compare_counties\.$/);
+  expect(headline("homelessness", "079")).toBe(
+    "Homelessness: not published for Milwaukee County. Call again without a place for the statewide figures.");
+  expect(headline("families", "051")).toBe(
+    "Families: not published for Iron County. Call again without a place for the statewide figures.");
+  expect(headline("safety", "051")).toContain("by county only (");
+});
+test("diaspora with a county gives the site's county counts", () => {
+  const o = brief("diaspora", "079");
+  expect(o.envelope.headline).toBe(
+    "Black Diaspora in Milwaukee County: the site gives tables for this topic and no single headline figure.");
+  expect(plain(o.envelope.tables![0]!.rows)).toEqual([
+    ["African American", "160,821", "", "2020 Census"],
+    ["All Sub-Saharan African groups", "8,788", "", "2020 Census"],
+    ["All Caribbean groups", "2,500", "", "2020 Census"],
+    ["Black residents born in another country", "7,612", "±1,153", "2020-2024"],
+  ]);
+  expect(o.text).toContain("050XX00US55079 (copied from the site on");
+});
+test("a topic with county figures says which the site tables by county", () => {
+  const line = (topic: string, place?: string) =>
+    caveats(topic, place).find((c) => c.startsWith("The site's page also has a by-county table for: "));
+  expect(line("safety")).toMatch(/\. Use compare_counties with one of these measures\.$/);
+  expect(line("housing", "079")).toContain("Homeownership rate");
+  expect(line("faith")).toBeUndefined();
+});
+test("U.S. Black figures and child poverty are shown", () => {
+  expect(brief("housing").envelope.values.some((v) => v.measureId === "own" && v.group === "us")).toBe(true);
+  expect(brief("economy").envelope.values.filter((v) => v.measureId === "childpov").map((v) => v.group))
+    .toEqual(expect.arrayContaining(["black", "prior"]));
+});
+test("each refugee year cites its own file", () => {
+  const sources = brief("diaspora").envelope.tables!.find((t) => t.title.startsWith("Refugees"))!.sources!;
+  expect(sources.map((s) => s.t)).toEqual([2024, 2025, 2026, 2027]
+    .map((y) => `State Department, refugee arrivals, fiscal ${y}`));
+  expect(new Set(sources.map((s) => s.u)).size).toBe(4);
+});
+test("what the site calculates is named, not calculated", () => {
+  expect(calculated("education").some((c) => c.includes('"Share of all students"'))).toBe(true);
+  expect(calculated("families").some((c) => c.includes('"Share"'))).toBe(true);
+  expect(calculated("childcare").some((c) => c.includes("median Black household income"))).toBe(true);
+  expect(calculated("housing").some((c) => c.includes('"No clear change since 2015-2019"')
+    && c.endsWith("use explain_change."))).toBe(true);
+  expect(calculated("faith")).toEqual([]);
+});
+test("born abroad is two stored figures, and the LGBTQ+ footnote is back", () => {
+  expect(plain(rows("diaspora", "Black residents born in another country")))
+    .toEqual([["2015-2019", "15,443", "±1,468"], ["2020-2024", "19,183", "±1,568"]]);
+  const lgbt = brief("lgbtq").envelope.tables!.find((t) => t.title === "LGBT adults in Wisconsin")!;
+  expect(lgbt.note).toContain("The same report has a figure for Black adults, but its range is too wide to use.");
+});
+test("a shortened program list says so", () => {
+  const all = ds.bwdp.resources.filter((r) => r.area === "biz").length;
+  for (const topic of ["business", "economy"])
+    expect(caveats(topic)).toContain(
+      `Showing 3 of ${all} listings for this topic. Use find_business_support (or find_help) for the rest.`);
+  expect(caveats("housing").some((c) => c.startsWith("Showing "))).toBe(false);
+});
