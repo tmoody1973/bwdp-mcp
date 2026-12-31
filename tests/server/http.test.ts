@@ -30,7 +30,7 @@ test("production refuses to start without a public URL", () => {
     .toThrow("PUBLIC_SERVER_URL is required in production");
   expect(readConfig({ NODE_ENV: "production", PUBLIC_SERVER_URL: "https://bwdp.moodyco.dev/mcp" }).publicServerUrl)
     .toBe("https://bwdp.moodyco.dev/mcp");
-  expect(readConfig({})).toEqual({ port: 3001, publicServerUrl: null, trustProxyHops: 0 });
+  expect(readConfig({})).toEqual({ port: 3001, publicServerUrl: null, trustProxyHops: 0, commit: "unknown" });
   expect(readConfig({ PORT: "0" }).port).toBe(0);
   expect(readConfig({ TRUST_PROXY_HOPS: "2" }).trustProxyHops).toBe(2);
 });
@@ -48,12 +48,33 @@ test("a PUBLIC_SERVER_URL that is not a web address stops start-up", () => {
   expect(() => readConfig({ PUBLIC_SERVER_URL: "bwdp.moodyco.dev" })).toThrow("PUBLIC_SERVER_URL must be");
 });
 
-test("health check returns exactly the four fields", async () => {
+const SHA = "0123456789abcdef0123456789abcdef01234567";
+test.each<[env: Record<string, string>, commit: string]>([
+  [{}, "unknown"],
+  [{ GIT_COMMIT: SHA }, "0123456"],
+  [{ GIT_COMMIT: "abcdef0" }, "abcdef0"],
+  [{ SOURCE_COMMIT: SHA }, "0123456"],
+  [{ GIT_COMMIT: "", SOURCE_COMMIT: SHA }, "0123456"],
+  [{ GIT_COMMIT: "abcdef0", SOURCE_COMMIT: SHA }, "abcdef0"],
+  [{ GIT_COMMIT: "abcdef" }, "unknown"],
+  [{ GIT_COMMIT: SHA + "0" }, "unknown"],
+  [{ GIT_COMMIT: "abcdef0\n" }, "unknown"],
+  [{ GIT_COMMIT: "<script>" }, "unknown"],
+])("commit from %j is %s", (env, commit) => {
+  expect(readConfig(env).commit).toBe(commit);
+});
+
+test("health check says unknown when no commit is given", async () => {
   const s = await start();
+  expect(await (await fetch(s.url + "/healthz")).json()).toMatchObject({ ok: true, commit: "unknown" });
+});
+
+test("health check returns exactly the five fields", async () => {
+  const s = await start({ commit: "0123456" });
   const r = await fetch(s.url + "/healthz");
   expect(r.status).toBe(200);
   expect(await r.json())
-    .toEqual({ ok: true, buildId: ds.build.buildId, siteBuilt: ds.build.siteBuilt, tools: 13 });
+    .toEqual({ ok: true, buildId: ds.build.buildId, siteBuilt: ds.build.siteBuilt, tools: 13, commit: "0123456" });
 });
 
 test("request 4 of 3 in a minute is refused, and the window resets", async () => {

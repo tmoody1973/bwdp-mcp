@@ -403,7 +403,7 @@ mcp.all("/mcp", (req, res) => node(req, res, req.body));
 
 const app = express();                 // outer app, so the limit runs before the body is read
 app.set("trust proxy", trustProxyHops); // TRUST_PROXY_HOPS, default 0
-app.get("/healthz", openCors, health); // { ok, buildId, siteBuilt, tools }
+app.get("/healthz", openCors, health); // { ok, buildId, siteBuilt, tools, commit }
 app.all("/mcp", openCors, logRequest, rateLimit, mcp);
 app.use(notFound);                     // plain 404
 app.use(failed);                       // fixed JSON-RPC error, detail to stderr
@@ -414,11 +414,12 @@ createHttpApp(ds).listen(port, "0.0.0.0");
 ```
 
 - **Routes.** `/mcp` (POST; other methods 405 with `Allow`; OPTIONS is the CORS preflight) and `/healthz` (GET). Anything else is 404. A JSON-RPC batch (array body) is refused with 400: one request is one call, so the rate limit means what it says. A POST whose body our parser did not read (not `application/json`) is refused with 415, so the SDK never parses a body itself.
+- **Health check.** `{ ok, buildId, siteBuilt, tools, commit }`. `commit` is the first 7 characters of `GIT_COMMIT`, or of `SOURCE_COMMIT` (set by Coolify) when that is unset. A value that is not 7 to 40 hex characters shows as `"unknown"`.
 - **CORS.** `origin: "*"`, `allowedHeaders: ["*"]`, `exposedHeaders: ["Mcp-Session-Id"]`, never credentials.
 - **Host and Origin.** Not validated in S1: the data is public and read-only, and the SDK warns on stderr.
 - **Bodies.** 1 MB at most.
 - **Proxy trust.** The rate limit keys on the socket address unless `TRUST_PROXY_HOPS` (0 to 2, default 0) says how many proxies in front append to `X-Forwarded-For`.
-- **Settings.** `PORT` (default 3001). `PUBLIC_SERVER_URL` must be an `https:` address when `NODE_ENV=production`, or start-up stops.
+- **Settings.** `PORT` (default 3001). `PUBLIC_SERVER_URL` must be an `https:` address when `NODE_ENV=production`, or start-up stops. Start-up also stops when `data/bwdp.json` does not match the checksum in `data/build.json`.
 - **Stopping.** SIGINT or SIGTERM stops accepting, gives in-flight requests 5 seconds, then exits.
 - **Rate limit and log.** See section 12. The log line per `/mcp` request holds method, tool name, status, milliseconds and bytes sent, never arguments.
 - **stdio launch.** `pnpm -s start -- --stdio`; without `-s`, pnpm's banner breaks the protocol.

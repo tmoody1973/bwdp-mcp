@@ -32,7 +32,14 @@ export function hardenServer(server: Server): void {
   server.requestTimeout = REQUEST_TIMEOUT_MS;
 }
 
-type Config = { port: number; publicServerUrl: string | null; trustProxyHops: number };
+type Config = { port: number; publicServerUrl: string | null; trustProxyHops: number; commit: string };
+
+const NO_COMMIT = "unknown";
+/** Which build is running. Coolify sets SOURCE_COMMIT. A value that is not a git hash is never repeated. */
+function readCommit(env: NodeJS.ProcessEnv): string {
+  const value = env.GIT_COMMIT || env.SOURCE_COMMIT || "";
+  return /^[0-9a-f]{7,40}$/i.test(value) ? value.slice(0, 7) : NO_COMMIT;
+}
 
 export function readConfig(env: NodeJS.ProcessEnv): Config {
   const hopsText = env.TRUST_PROXY_HOPS || "0";
@@ -46,7 +53,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     throw new Error("PUBLIC_SERVER_URL is required in production (for example https://bwdp.moodyco.dev/mcp)");
   if (publicServerUrl !== null && protocol !== "https:" && protocol !== "http:")
     throw new Error("PUBLIC_SERVER_URL must be an http: or https: address");
-  return { port, publicServerUrl, trustProxyHops: Number(hopsText) };
+  return { port, publicServerUrl, trustProxyHops: Number(hopsText), commit: readCommit(env) };
 }
 
 // ponytail: in-memory fixed window, one process. Move to a shared store if this ever runs as more than one instance.
@@ -157,10 +164,10 @@ function mcpRoute(ds: Dataset): Express {
   return app;
 }
 
-type AppOptions = { limitPerMinute?: number; now?: () => number; trustProxyHops?: number };
+type AppOptions = { limitPerMinute?: number; now?: () => number; trustProxyHops?: number; commit?: string };
 
 export function createHttpApp(ds: Dataset, opts: AppOptions = {}): Express {
-  const { limitPerMinute = LIMIT_PER_MINUTE, now = () => performance.now(), trustProxyHops = 0 } = opts;
+  const { limitPerMinute = LIMIT_PER_MINUTE, now = () => performance.now(), trustProxyHops = 0, commit = NO_COMMIT } = opts;
   const app = express();
   app.disable("x-powered-by");
   app.enable("strict routing");
@@ -168,7 +175,8 @@ export function createHttpApp(ds: Dataset, opts: AppOptions = {}): Express {
   // 0 keys the limit on the socket address: X-Forwarded-For is the caller's text unless a proxy adds to it.
   app.set("trust proxy", trustProxyHops);
   const openCors = cors({ origin: "*", allowedHeaders: ["*"], exposedHeaders: ["Mcp-Session-Id"] });
-  const health = { ok: true, buildId: ds.build.buildId, siteBuilt: ds.build.siteBuilt, tools: TOOLS.length };
+  const { buildId, siteBuilt } = ds.build;
+  const health = { ok: true, buildId, siteBuilt, tools: TOOLS.length, commit };
   app.get("/healthz", openCors, (_req, res) => void res.json(health));
   // The limit comes before the body is read, so unreadable requests count too.
   app.all("/mcp", openCors, logRequest, rateLimit(limitPerMinute, now), mcpRoute(ds));
