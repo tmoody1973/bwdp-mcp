@@ -9,6 +9,7 @@ export default defineConfig(
     "tests/fixtures/",
     ".claude/",
     ".superpowers/",
+    ".remember/",
     "node_modules/",
   ]),
   tseslint.configs.recommended,
