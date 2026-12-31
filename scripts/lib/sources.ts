@@ -12,13 +12,11 @@ const BULK_KINDS = new Set(["API, free key", "Bulk download", "Published export"
 
 /** Src text that names a tracked source in other words (TECH_SPEC 6.6 ids). */
 const ALIASES: ReadonlyArray<readonly [RegExp, readonly string[]]> = [
-  [/^Census Bureau, table /, ["acs-core", "acs-diaspora", "acs-more", "acs-families"]],
   [/^Federal home loan data \(HMDA\)$/, ["hmda", "hmda-loans"]],
   [/^Wisconsin Department of Health Services, (HIV|STI) report$/, ["wi-dhs-hiv-sti"]],
 ];
 
 /** A census table code such as B18101B: a letter, digits, optional trailing letters. */
-const TABLE_CODE = /\b[A-Z]\d+[A-Z]*\b/g;
 const SRC_TABLE = /\btable ([A-Z]\d+[A-Z]*)\b/;
 
 const topicsOf = (s: SiteSource): string[] => s.sections.split(",").map((t) => t.trim());
@@ -35,6 +33,11 @@ function pairRows(d: SiteData): { site: SiteSource; entry: Readonly<TrackedSourc
     }
     if (entry.name !== site.source) {
       throw new Error(`Source "${entry.id}" at site row ${site.row}: expected "${entry.name}", found "${site.source}"`);
+    }
+    if (entry.sections !== site.sections) {
+      throw new Error(
+        `Source "${entry.id}" at site row ${site.row}: expected sections "${entry.sections}", found "${site.sections}"`,
+      );
     }
     return { site, entry };
   });
@@ -101,15 +104,20 @@ export function makeResolver(d: SiteData) {
     name: site.source,
     urls: [site.link, site["data link"]],
     topics: topicsOf(site),
-    tables: Array.from(entry.connector.match(TABLE_CODE) ?? []) as string[],
+    tables: entry.tables,
   }));
   type Candidate = (typeof rows)[number];
 
   // In order: the first rule with any match wins.
   const rules: ((row: Row) => Candidate[])[] = [
-    ({ u }) => rows.filter((s) => s.urls.includes(u)),
+    // Several sources can share a link: the one the row names wins.
+    ({ src, u }) => {
+      const linked = rows.filter((s) => s.urls.includes(u));
+      const named = linked.filter((s) => s.name === src);
+      return named.length > 0 ? named : linked;
+    },
     ({ src }) => rows.filter((s) => s.name === src),
-    // Before the aliases: the source whose connector lists the table named in src.
+    // The source that lists the census table named in src.
     ({ src }) => {
       const code = SRC_TABLE.exec(src)?.[1];
       return code ? rows.filter((s) => s.tables.includes(code)) : [];

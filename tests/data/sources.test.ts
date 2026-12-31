@@ -94,7 +94,9 @@ test.each([
   ["Census Bureau, table C24010B", "jobs", "acs-more"],
   ["Census Bureau, table B18101B", "health", "acs-more"],
   ["Census Bureau, table C24010B", "families", "acs-families"],
-  ["Census Bureau, table B19301B", "money", "acs-core"],
+  ["Census Bureau, table B19301B", "money", "acs-more"],
+  ["Census Bureau, table B20017B", "money", "acs-more"],
+  ["Census Bureau, table B22005B", "poverty", "acs-more"],
 ])("table code %s in %s goes to the source that lists it", (src, area, id) => {
   expect(makeResolver(fixture)({ src, u: "https://x.example", area })).toBe(id);
 });
@@ -108,12 +110,37 @@ test("fails when the site sheet is reordered", () => {
   );
 });
 
+test("a census table no source lists fails loudly", () => {
+  expect(() => makeResolver(fixture)({ src: "Census Bureau, table B99999", u: "https://x.example", area: "money" }))
+    .toThrow("B99999");
+});
+
+test("every published census-table row resolves through the table rule", () => {
+  const resolve = makeResolver(fixture);
+  const rows = fixture.published.filter((r) => /^Census Bureau, table /.test(r.src));
+  expect(rows).toHaveLength(172);
+  expect(rows.filter((r) => resolve.explain(r).rule !== 3).map((r) => r.src)).toEqual([]);
+});
+
+test("a shared link goes to the source the row names", () => {
+  const row = { src: "ClinicalTrials.gov, posted results", u: "https://clinicaltrials.gov/data-api/api", area: "trials" };
+  expect(makeResolver(fixture)(row)).toBe("clinicaltrials-gov-results");
+});
+
+test("fails when two same-named rows with different sections swap", () => {
+  // Sheet rows 2 and 13: both American Community Survey.
+  const sources = fixture.sources.map((s, i, all) =>
+    i === 0 ? { ...all[11]!, row: s.row } : i === 11 ? { ...all[0]!, row: s.row } : s,
+  );
+  expect(fixture.sources[0]!.source).toBe(fixture.sources[11]!.source);
+  expect(() => buildSources({ ...fixture, sources }, COPIED)).toThrow("row 2");
+});
+
 // The aliases never fire on today's data for HMDA/HIV/STI (the link rule wins first).
 test.each([
   ["Federal home loan data (HMDA)", "money", "hmda"],
   ["Wisconsin Department of Health Services, HIV report", "diseases", "wi-dhs-hiv-sti"],
   ["Wisconsin Department of Health Services, STI report", "diseases", "wi-dhs-hiv-sti"],
-  ["Census Bureau, table B99999", "nowhere", "acs-core"],
 ])("alias %s", (src, area, id) => {
   expect(makeResolver(fixture)({ src, u: "https://x.example", area })).toBe(id);
 });
@@ -125,7 +152,7 @@ test("published rows per rule", () => {
     const { rule } = resolve.explain(r);
     counts[rule] = (counts[rule] ?? 0) + 1;
   }
-  expect(counts).toEqual({ 1: 277, 2: 8, 3: 103, 4: 69, 5: 44 });
+  expect(counts).toEqual({ 1: 277, 2: 8, 3: 172, 5: 44 });
 });
 
 test("published rows per tracked source", () => {
@@ -136,9 +163,9 @@ test("published rows per tracked source", () => {
     counts[id] = (counts[id] ?? 0) + 1;
   }
   expect(counts).toEqual({
-    "acs-core": 69, "acs-more": 74, "county-health-rankings": 128, "dpi-wisedash": 84, "census-business-nesd": 45,
+    "acs-more": 143, "county-health-rankings": 128, "dpi-wisedash": 84, "census-business-nesd": 45,
     "acs-families": 29, "cdc-heart-disease": 16, "hmda-loans": 11, "cdc-brfss": 7, "census-qwi": 5,
-    "wi-dhs-hiv-sti": 5, naep: 4, "pums-childcare": 3, "wi-dhs-birth-tables": 3, "clinicaltrials-gov": 2,
+    "wi-dhs-hiv-sti": 5, naep: 4, "pums-childcare": 3, "wi-dhs-birth-tables": 3, "clinicaltrials-gov-results": 2,
     "hud-homeless-count-2025": 2, "wi-dhs-state-health-assessment": 2, "wi-doc": 2, "acf-child-care": 1,
     "cdc-sickle-cell": 1, "census-business-abs": 1, "eeoc-eeo1": 1, "nche-homeless-education": 1,
     "nci-state-cancer-profiles": 1, "wi-dhs-health-tracking": 1, "wi-dhs-wic": 1, "wi-dhs-wish": 1, wtcs: 1,

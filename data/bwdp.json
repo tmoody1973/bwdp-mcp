@@ -25900,7 +25900,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0400000US55",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -25922,7 +25922,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55079",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -25944,7 +25944,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55025",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -25966,7 +25966,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55101",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -25988,7 +25988,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55059",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26010,7 +26010,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55105",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26032,7 +26032,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55009",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26054,7 +26054,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55133",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26076,7 +26076,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55139",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26098,7 +26098,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55087",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26120,7 +26120,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55117",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26142,7 +26142,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55131",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26164,7 +26164,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55063",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26186,7 +26186,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55039",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26208,7 +26208,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55035",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26230,7 +26230,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55089",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26252,7 +26252,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55021",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26274,7 +26274,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55017",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26296,7 +26296,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55043",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26318,7 +26318,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55127",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26340,7 +26340,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55081",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26362,7 +26362,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55109",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26384,7 +26384,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55071",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26406,7 +26406,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55005",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26428,7 +26428,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55141",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26450,7 +26450,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55111",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26472,7 +26472,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55015",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26494,7 +26494,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55137",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26516,7 +26516,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55001",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26538,7 +26538,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55045",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26560,7 +26560,7 @@
    "src": "Census Bureau, table B19301B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B19301B?g=0500000US55135",
    "id": "p:income-per-person",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26582,7 +26582,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0400000US55",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26604,7 +26604,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55079",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26626,7 +26626,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55025",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26648,7 +26648,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55101",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26670,7 +26670,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55059",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26692,7 +26692,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55105",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26714,7 +26714,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55009",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26736,7 +26736,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55133",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26758,7 +26758,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55139",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26780,7 +26780,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55087",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26802,7 +26802,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55117",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26824,7 +26824,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55131",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26846,7 +26846,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55035",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26868,7 +26868,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55089",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26890,7 +26890,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55021",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26912,7 +26912,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55043",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26934,7 +26934,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55081",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26956,7 +26956,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55071",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -26978,7 +26978,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55005",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -27000,7 +27000,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55097",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -27022,7 +27022,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55141",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -27044,7 +27044,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55111",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -27066,7 +27066,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55137",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -27088,7 +27088,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55053",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -27110,7 +27110,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55045",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "money",
@@ -27132,7 +27132,7 @@
    "src": "Census Bureau, table B20017B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B20017B?g=0500000US55135",
    "id": "p:median-earnings-of-workers",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "poverty",
@@ -27154,7 +27154,7 @@
    "src": "Census Bureau, table B22005B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B22005B?g=0400000US55",
    "id": "p:households-receiving-foodshare-snap",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "poverty",
@@ -27176,7 +27176,7 @@
    "src": "Census Bureau, table B22005B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B22005B?g=0500000US55079",
    "id": "p:households-receiving-foodshare-snap",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "poverty",
@@ -27198,7 +27198,7 @@
    "src": "Census Bureau, table B22005B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B22005B?g=0500000US55025",
    "id": "p:households-receiving-foodshare-snap",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "poverty",
@@ -27220,7 +27220,7 @@
    "src": "Census Bureau, table B22005B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B22005B?g=0500000US55101",
    "id": "p:households-receiving-foodshare-snap",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "poverty",
@@ -27242,7 +27242,7 @@
    "src": "Census Bureau, table B22005B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B22005B?g=0500000US55059",
    "id": "p:households-receiving-foodshare-snap",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "poverty",
@@ -27264,7 +27264,7 @@
    "src": "Census Bureau, table B22005B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B22005B?g=0500000US55105",
    "id": "p:households-receiving-foodshare-snap",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "poverty",
@@ -27286,7 +27286,7 @@
    "src": "Census Bureau, table B22005B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B22005B?g=0500000US55009",
    "id": "p:households-receiving-foodshare-snap",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "poverty",
@@ -27308,7 +27308,7 @@
    "src": "Census Bureau, table B22005B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B22005B?g=0500000US55133",
    "id": "p:households-receiving-foodshare-snap",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "poverty",
@@ -27330,7 +27330,7 @@
    "src": "Census Bureau, table B22005B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B22005B?g=0500000US55139",
    "id": "p:households-receiving-foodshare-snap",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "poverty",
@@ -27352,7 +27352,7 @@
    "src": "Census Bureau, table B22005B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B22005B?g=0500000US55087",
    "id": "p:households-receiving-foodshare-snap",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "poverty",
@@ -27374,7 +27374,7 @@
    "src": "Census Bureau, table B22005B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B22005B?g=0500000US55117",
    "id": "p:households-receiving-foodshare-snap",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "poverty",
@@ -27396,7 +27396,7 @@
    "src": "Census Bureau, table B22005B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B22005B?g=0500000US55039",
    "id": "p:households-receiving-foodshare-snap",
-   "sourceId": "acs-core"
+   "sourceId": "acs-more"
   },
   {
    "area": "diseases",
@@ -28474,7 +28474,7 @@
    "src": "ClinicalTrials.gov, posted results",
    "u": "https://clinicaltrials.gov/data-api/api",
    "id": "p:black-share-of-people-in-wisconsin-only-studies",
-   "sourceId": "clinicaltrials-gov"
+   "sourceId": "clinicaltrials-gov-results"
   },
   {
    "area": "trials",
@@ -28496,7 +28496,7 @@
    "src": "ClinicalTrials.gov, posted results",
    "u": "https://clinicaltrials.gov/data-api/api",
    "id": "p:black-share-of-people-in-wisconsin-only-cancer-studies",
-   "sourceId": "clinicaltrials-gov"
+   "sourceId": "clinicaltrials-gov-results"
   },
   {
    "area": "families",
