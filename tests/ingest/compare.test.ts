@@ -159,7 +159,7 @@ describe("the whole job", () => {
     ["validation fails", answering((body) => [body.replaceAll('"55"', '"27"'), 200]), "unknown place"],
     ["rows are missing", answering((body) => [JSON.stringify((JSON.parse(body) as unknown[]).slice(0, 2)), 200]), "incomplete"],
   ])("when %s it fails and writes nothing", async (_what, fetcher, message) => {
-    const error = await run({ apiKey: KEY, fetcher, now, outDir }).catch((e: Error) => e.message);
+    const error = await run({ apiKey: KEY, fetcher, now, outDir, retryPauseMs: 0 }).catch((e: Error) => e.message);
     expect(error).toContain(message);
     expect(error).not.toContain(KEY);
     expect(files()).toEqual([]);

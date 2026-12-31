@@ -13,7 +13,7 @@ import { createAcsConnector } from "./ingest/acs.js";
 import { compare, countLines, report } from "./ingest/compare.js";
 import type { NormalizedRecord } from "./ingest/types.js";
 
-type Job = { apiKey?: string; fetcher?: typeof fetch; now: Date; outDir: string };
+type Job = { apiKey?: string; fetcher?: typeof fetch; now: Date; outDir: string; retryPauseMs?: number };
 
 /** An answer with rows left out would read as "the Census publishes none", so it stops the run. */
 function assertComplete(ds: Dataset, records: readonly NormalizedRecord[]): void {
@@ -26,9 +26,9 @@ function assertComplete(ds: Dataset, records: readonly NormalizedRecord[]): void
 }
 
 /** Everything is worked out before anything is written, so a failed run leaves the last results in place. */
-export async function run({ apiKey, fetcher, now, outDir }: Job): Promise<void> {
+export async function run({ apiKey, fetcher, now, outDir, retryPauseMs }: Job): Promise<void> {
   const ds = loadDataset();
-  const connector = createAcsConnector({ fetcher, dataset: () => ds });
+  const connector = createAcsConnector({ fetcher, dataset: () => ds, retryPauseMs });
   const artifacts = await connector.fetch({ apiKey, now });
   const records = (await Promise.all(artifacts.map((a) => connector.parse(a)))).flat();
   const { ok, problems } = connector.validate(records);
