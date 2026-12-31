@@ -35,10 +35,23 @@ function assertNoSlugClash(titles: string[]): void {
   }
 }
 
+/** A row must name "state" or a known place, once per measure and place. */
+function assertPublishedPlaces(d: SiteData): void {
+  const places = new Set(["state", ...d.places.map((p) => p.id)]);
+  const seen = new Set<string>();
+  for (const row of d.published) {
+    if (!places.has(row.place)) throw new Error(`Published row "${row.t}" names unknown place "${row.place}"`);
+    const key = `${slug(row.t)} ${row.place}`;
+    if (seen.has(key)) throw new Error(`There are two published rows for "${row.t}" in place "${row.place}"`);
+    seen.add(key);
+  }
+}
+
 export function normalizeBwdp(d: SiteData, resolveSourceId: ResolveSourceId): Bwdp {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- these two are dropped on purpose
   const { sources: _sources, library: _library, ...kept } = d;
   assertNoSlugClash(d.published.map((r) => r.t));
+  assertPublishedPlaces(d);
   return {
     ...kept,
     measures: d.measures.map(describeMeasure),
