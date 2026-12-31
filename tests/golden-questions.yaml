@@ -90,3 +90,40 @@
     headlineIncludes: "Adams County: Not published for this place"
     values:
       - { measure: "own", place: "001", group: black, display: "Not published for this place" }
+- id: gq-03
+  q: Did Black homeownership in Wisconsin really change?
+  tool: explain_change
+  args: { measure: "own", place: "state" }
+  expect:
+    headlineIncludes: "a real change"
+    change: { significant: true, deltaDisplay: "+1.8 points" }
+- id: gq-04
+  q: Did Black poverty in Wisconsin go down?
+  tool: explain_change
+  args: { measure: "poverty", place: "state" }
+  expect:
+    change: { significant: true, deltaDisplay: "-4.0 points" }
+    values:
+      - { measure: "poverty", place: "state", group: prior, display: "31.3%" }
+      - { measure: "poverty", place: "state", group: black, display: "27.3%" }
+- id: gq-05
+  q: Did Black unemployment in Wisconsin fall?
+  tool: explain_change
+  args: { measure: "unemployed", place: "state" }
+  expect:
+    headlineIncludes: "within the margin of error, so not a reliable change"
+    change: { significant: false, deltaDisplay: "-0.8 points" }
+- id: gq-13
+  q: Are Black home loan applicants denied more often than before?
+  tool: explain_change
+  args: { measure: "denial", place: "state" }
+  expect:
+    headlineIncludes: "not tested, because the source gives no margin of error"
+    change: { significant: null, deltaDisplay: "+8.3 points" }
+- id: gq-03w
+  q: Did Black homeownership change in Adams County?
+  tool: explain_change
+  args: { measure: "own", place: "001" }
+  expect:
+    headlineIncludes: "so no change can be shown"
+    textIncludes: ["Not published for this place"]
