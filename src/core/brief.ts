@@ -1,11 +1,10 @@
 /** What one of the site's topic pages shows: figures, tables, next-step programs and its cautions. */
 import { allMeasures, type MeasureRef } from "../data/catalog.js";
 import type { Dataset, Place, Topic } from "../data/load.js";
-import { ACS_CORE_ID } from "../data/schema.js";
 import { CARE_CAVEAT, cleanSourceText } from "../server/envelope.js";
 import { countyDiasporaTables, diasporaTables } from "./diaspora.js";
 import { num } from "./format.js";
-import { noteCaveats, OTHER_GROUP_TABLE_CAVEAT, valuesFor } from "./measures.js";
+import { noteCaveats, untabledCaveats, valuesFor } from "./measures.js";
 import { findPrograms } from "./programs.js";
 import { citeOnly, topicTables, type SiteTable } from "./site-tables.js";
 import type { Envelope, EnvelopeValue, Group } from "./types.js";
@@ -23,15 +22,6 @@ const TOPIC_CAVEATS: Record<string, string> = {
   incarceration: "The state publishes these figures for the whole state, not by county.",
   trials: "Call search_clinical_trials to find studies open to volunteers.",
 };
-/** The site's footnotes for measures whose figures carry no note of their own. */
-const MEASURE_NOTES: Record<string, string> = {
-  denial: "Covers all types of home loan. Does not account for income, credit or debt, so it does not show "
-    + "why loans were denied.",
-  nobroadband: "Includes homes with no computer. The earlier figure is much higher partly because home "
-    + "internet grew quickly.",
-  income: "Not compared over time because older figures are in older dollars.",
-};
-
 /** Columns and lines the site's page works out from a table's figures, in its own words. */
 const CALCULATED_FROM: Record<string, string> = {
   "Technical colleges": '"Share of all students" and how many "Black students were enrolled statewide"',
@@ -90,15 +80,10 @@ const marked = (table: SiteTable): SiteTable => {
 };
 
 function figureCaveats(ds: Dataset, values: EnvelopeValue[]): string[] {
-  const notes = [...new Set(values.map((v) => v.measureId))]
-    .flatMap((id) => (MEASURE_NOTES[id] ? [cleanSourceText(MEASURE_NOTES[id])] : []));
-  // A Census figure with no table is one for a group the data names no table for.
-  const untabled = values.some((v) => v.source.id === ACS_CORE_ID && !v.source.table && ds.measureById.has(v.measureId));
   return [
-    ...notes,
     ...noteCaveats(ds, values),
     ...(values.some((v) => v.reliability === "care") ? [CARE_CAVEAT] : []),
-    ...(untabled ? [OTHER_GROUP_TABLE_CAVEAT] : []),
+    ...untabledCaveats(ds, values),
   ];
 }
 

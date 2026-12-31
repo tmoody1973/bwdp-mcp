@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { compareGap, GAP_NOTE, TARGET_KEYS, type Gap, type GapRow } from "../../core/gap.js";
 import { noFigure, points } from "../../core/format.js";
-import { OTHER_GROUP_TABLE_CAVEAT } from "../../core/measures.js";
+import { noteCaveats, untabledCaveats } from "../../core/measures.js";
 import type { EnvelopeValue, ToolOutput } from "../../core/types.js";
 import { resolveMeasure, resolvePlace, type MeasureRef } from "../../data/catalog.js";
 import type { Dataset, Place } from "../../data/load.js";
@@ -36,6 +36,17 @@ function emptyHeadline(m: MeasureRef, place: Place, current: EnvelopeValue | und
     : `No comparison figure is available for ${subject}.`;
 }
 
+/** A place on the better side has no target to reach: say which way the difference runs and how sure it is. */
+function aheadHeadline(m: MeasureRef, place: Place, current: EnvelopeValue, row: GapRow): string {
+  const { entry, target, difference, untested } = row;
+  const direction = m.better === "low" ? "lower" : "higher";
+  return `${m.title} for Black residents in ${place.name} is ${current.display}${caution(current)}, `
+    + `${difference} ${direction} than the comparison figure "${entry.label}" (${entry.display}, `
+    + `margin of error ${marginText(target)}${target.reliability === "care" ? ", use with caution" : ""}). `
+    + `${direction === "lower" ? "Lower" : "Higher"} is better for this measure, so ${place.name} is on the better side. `
+    + untested;
+}
+
 function headlineFor(ds: Dataset, m: MeasureRef, place: Place, { current, rows }: Gap): string {
   if (!current || rows.length === 0) return emptyHeadline(m, place, current);
   const first = rows.find((row) => !row.entry.alreadyThere);
@@ -45,6 +56,7 @@ function headlineFor(ds: Dataset, m: MeasureRef, place: Place, { current, rows }
       + (flagged ? " Use with caution: a figure here carries that flag." : "");
   }
   const { entry, target } = first;
+  if (first.ahead) return aheadHeadline(m, place, current, first);
   const goal = ds.measureById.get(m.id)?.goal;
   if (entry.estimate !== null && goal) {
     return `${place.name}: ${entry.estimateDisplay} ${goal} would bring the Black rate (${current.display}) `
@@ -66,8 +78,8 @@ function methodNote(ds: Dataset, m: MeasureRef, current: EnvelopeValue, rows: Ga
 
 /** Each reason once; in the text it names its targets when it does not cover them all. */
 function reasons(rows: GapRow[]): Array<{ why: string; line: string }> {
-  return [...new Set(rows.flatMap((row) => row.why ?? []))].map((why) => {
-    const labels = rows.filter((row) => row.why === why).map((row) => row.entry.label);
+  return [...new Set(rows.flatMap((row) => [row.why ?? [], row.untested ?? []].flat()))].map((why) => {
+    const labels = rows.filter((row) => row.why === why || row.untested === why).map((row) => row.entry.label);
     return { why, line: labels.length === rows.length ? why : `${why} Applies to: ${labels.join("; ")}.` };
   });
 }
@@ -81,7 +93,8 @@ function notesFor(ds: Dataset, m: MeasureRef, { current, rows, skipped }: Gap, v
   const after = [
     ...skipped,
     ...(values.some((v) => v.reliability === "care") ? [CARE_CAVEAT] : []),
-    ...(values.some((v) => v.group === "all" || v.group === "white") ? [OTHER_GROUP_TABLE_CAVEAT] : []),
+    ...untabledCaveats(ds, values),
+    ...noteCaveats(ds, values),
   ];
   return {
     caveats: [...before, ...why.map((r) => r.why), ...after],
@@ -91,8 +104,10 @@ function notesFor(ds: Dataset, m: MeasureRef, { current, rows, skipped }: Gap, v
 
 function targetsTable(rows: GapRow[]): string[] {
   if (rows.length === 0) return [];
+  const heads = rows.some((row) => row.ahead)
+    ? ["Comparison figure", "Their figure", "Margin", "Difference"] : ["Target", "Their figure", "Margin", "Gap"];
   return [mdTable(
-    ["Target", "Their figure", "Margin", "Gap"],
+    heads,
     rows.map(({ entry, target }) => [entry.label, entry.display, marginText(target), entry.estimateDisplay]),
   ), ""];
 }

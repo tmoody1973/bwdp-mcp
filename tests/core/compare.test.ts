@@ -30,7 +30,7 @@ test("all 72 counties are accounted for, 17 of them with at least 1,000 Black re
   expect(r).toHaveLength(72);
   expect(new Set(r.map((x) => x.placeId)).size).toBe(72);
   const why = (s: string) => r.filter((x) => x.excludedReason?.startsWith(s)).length;
-  expect([r.filter((x) => x.rank !== null).length, why("Not published"), why("fewer than 1000")]).toEqual([11, 48, 13]);
+  expect([r.filter((x) => x.rank !== null).length, why("Not published"), why("fewer than 1,000")]).toEqual([11, 48, 13]);
   expect(ds.bwdp.places.filter((p) => p.id !== "state" && p.black >= 1000)).toHaveLength(17);
 });
 

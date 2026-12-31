@@ -105,7 +105,8 @@ function publishedValues(ds: Dataset, place: Place, m: MeasureRef, groups: Group
     if (value === null) return [];
     const period = group === "prior" ? row.pyear : row.year;
     return [toValue(place, m, group, {
-      value, margin: null, reliability: row.q, base: null,
+      // The site flags the current Black figure only; every other column is its plain "ok".
+      value, margin: null, reliability: group === "black" ? row.q : "ok", base: null,
       source: { id: row.sourceId, ...trackedSource(ds, row.sourceId), name: row.src, url: row.u, period },
     })];
   });
@@ -116,8 +117,27 @@ export function valuesFor(ds: Dataset, place: Place, m: MeasureRef, groups: Grou
   return m.kind === "place" ? placeValues(ds, place, m, groups) : publishedValues(ds, place, m, groups);
 }
 
-/** The distinct notes of the published rows behind `values`, marked as source text. */
+/** The site's footnotes for measures whose figures carry no note of their own. */
+const MEASURE_NOTES: Record<string, string> = {
+  denial: "Covers all types of home loan. Does not account for income, credit or debt, so it does not show "
+    + "why loans were denied.",
+  nobroadband: "Includes homes with no computer. The earlier figure is much higher partly because home "
+    + "internet grew quickly.",
+  income: "Not compared over time because older figures are in older dollars.",
+};
+
+/** What the site prints beside the figures behind `values`: its footnotes, then row notes. All marked as source text. */
 export function noteCaveats(ds: Dataset, values: EnvelopeValue[]): string[] {
-  const notes = values.map((v) => publishedRow(ds, v.measureId, v.placeId)?.note).filter((note) => note !== undefined);
-  return [...new Set(notes.filter((note) => note !== "").map(cleanSourceText))];
+  const footnotes = [...new Set(values.map((v) => v.measureId))].flatMap((id) => {
+    const note = MEASURE_NOTES[id];
+    return note ? [`${note} (The site's note on "${ds.measureById.get(id)!.t}".)`] : [];
+  });
+  const rowNotes = values.map((v) => publishedRow(ds, v.measureId, v.placeId)?.note).filter((note) => note !== undefined);
+  return [...new Set([...footnotes, ...rowNotes].filter((note) => note !== "").map(cleanSourceText))];
+}
+
+/** A Census survey figure with no table is one for a group the data names no table for. */
+export function untabledCaveats(ds: Dataset, values: EnvelopeValue[]): string[] {
+  const untabled = values.some((v) => v.source.id === ACS_CORE_ID && !v.source.table && ds.measureById.has(v.measureId));
+  return untabled ? [OTHER_GROUP_TABLE_CAVEAT] : [];
 }

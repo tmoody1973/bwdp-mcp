@@ -1,7 +1,7 @@
 /** Rank Wisconsin's counties on one measure for Black residents. It orders stored values and computes nothing. */
 import type { MeasureRef } from "../data/catalog.js";
 import type { Dataset, Place } from "../data/load.js";
-import { NOT_AVAILABLE, noFigure } from "./format.js";
+import { NOT_AVAILABLE, noFigure, num } from "./format.js";
 import { valuesFor } from "./measures.js";
 import type { Envelope, EnvelopeValue } from "./types.js";
 
@@ -29,7 +29,7 @@ function countiesByName(ds: Dataset, m: MeasureRef): County[] {
 function excludedReason({ place, value }: County, m: MeasureRef, opts: RankOptions): string | undefined {
   if (!value) return noFigure(m.title, place.name);
   if (value.reliability === "low") return NOT_AVAILABLE;
-  if (place.black < opts.minBlack) return `fewer than ${opts.minBlack} Black residents`;
+  if (place.black < opts.minBlack) return `fewer than ${num(opts.minBlack)} Black residents`;
   if (opts.onlyReliable && value.reliability === "care") return "marked use with caution";
   return undefined;
 }

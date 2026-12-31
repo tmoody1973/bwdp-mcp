@@ -65,13 +65,14 @@ test("every target already there", () => {
   expect(o.text).not.toContain(METHOD);
 });
 
-test("an untested lead is shown as a difference, not as ahead or behind", () => {
+test("an untested lead reads as a lead that was not tested, not as a gap", () => {
   const o = run({ measure: "own", place: "053", targets: ["best_county"] });
-  expect(o.envelope.headline).toBe("Homeownership rate for Black residents in Jackson County is 100.0%; the target "
-    + '"Best county: Ozaukee County" is 47.8% (margin of error 10.4 points). Gap: 52.2 points.');
+  expect(o.envelope.headline).toBe("Homeownership rate for Black residents in Jackson County is 100.0%, 52.2 points "
+    + 'higher than the comparison figure "Best county: Ozaukee County" (47.8%, margin of error 10.4 points). '
+    + "Higher is better for this measure, so Jackson County is on the better side. The difference could not be tested: "
+    + "the source gives no usable margin of error for one of the figures.");
   expect(o.text).not.toMatch(/already/i);
-  expect(o.text).toContain(
-    "No people estimate is given: the source gives no usable margin of error for one of the figures.");
+  expect(o.text).not.toMatch(/target|Gap/);
 });
 
 test("a place that is its own best county says so", () => {

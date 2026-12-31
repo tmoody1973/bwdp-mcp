@@ -10,6 +10,9 @@ const t = (m: string, k: TargetKey) => gapTargets(ds, state, ref(m), [k])[0]!;
 
 const CARE_WHY = "No people estimate is given: one of the figures is marked use with caution.";
 const MARGIN_WHY = "No people estimate is given: the source gives no usable margin of error for one of the figures.";
+const UNTESTED_MARGIN = "The difference could not be tested: the source gives no usable margin of error "
+  + "for one of the figures.";
+const UNTESTED_WITHIN = "The difference is within the margin of error.";
 const WITHIN_WHY = "No people estimate is given: the difference is within the margin of error.";
 const BROADBAND_WHY = "No people estimate is given: the site labels this measure's base as households, "
   + "but the published base count does not match the number of Black households.";
@@ -53,16 +56,20 @@ test("a current figure better by more than the margin of error is already there"
 describe("a better figure that is not a tested difference is not already there", () => {
   test("a zero margin: Jackson County, 100.0% from 3 households", () => {
     const row = compareGap(ds, ds.placeById.get("053")!, ref("own"), ["best_county"]).rows[0]!;
-    expect(row).toMatchObject(
-      { why: MARGIN_WHY, entry: { estimate: null, estimateDisplay: "Gap: 52.2 points", alreadyThere: false } });
+    expect(row).toMatchObject({
+      ahead: true, untested: UNTESTED_MARGIN,
+      entry: { estimate: null, estimateDisplay: "Ahead by 52.2 points", alreadyThere: false },
+    });
   });
 
   test("within the margin, as a rate and in dollars", () => {
-    expect(white(stateWith({ v: 0.73 }))).toMatchObject(
-      { why: WITHIN_WHY, entry: { estimate: null, estimateDisplay: "Gap: 0.3 points", alreadyThere: false } });
+    expect(white(stateWith({ v: 0.73 }))).toMatchObject({
+      ahead: true, untested: UNTESTED_WITHIN,
+      entry: { estimate: null, estimateDisplay: "Ahead by 0.3 points", alreadyThere: false },
+    });
     const dollars = white(incomeState(state.m.income!.w!.v + 100), ref("income"));
     expect(dollars).toMatchObject(
-      { why: WITHIN_WHY, entry: { estimateDisplay: "Gap in median income: $100", alreadyThere: false } });
+      { untested: UNTESTED_WITHIN, entry: { estimateDisplay: "Ahead by $100", alreadyThere: false } });
   });
 
   test("denial has no margins, so it is never already there and keeps its own sentence", () => {
@@ -70,7 +77,8 @@ describe("a better figure that is not a tested difference is not already there",
     const place = { ...state, m: { denial: { ...own, b: { ...own.b!, v: 0.1 } } } };
     expect(white(place, ref("denial"))).toMatchObject({
       why: "No people estimate is given: the base counts loan applications, not people.",
-      entry: { estimate: null, estimateDisplay: "Gap: 5.0 points", alreadyThere: false },
+      untested: UNTESTED_MARGIN,
+      entry: { estimate: null, estimateDisplay: "Ahead by 5.0 points", alreadyThere: false },
     });
   });
 });

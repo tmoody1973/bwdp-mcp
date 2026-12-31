@@ -15,8 +15,13 @@ export type TargetKey = (typeof TARGET_KEYS)[number];
 export const GAP_NOTE = "This shows counts at a point in time. It is not a forecast.";
 
 type Target = NonNullable<Envelope["targets"]>[number];
-/** `why` says why a target that is not already there carries no people estimate. */
-export type GapRow = { target: EnvelopeValue; entry: Target; why?: string };
+/**
+ * `why` says why a target that is not already there carries no people estimate. On an `ahead` row (the place is on
+ * the better side, but not by a tested margin) `difference` is its size and `untested` says why it is not certain.
+ */
+export type GapRow = {
+  target: EnvelopeValue; entry: Target; why?: string; ahead?: true; difference?: string; untested?: string;
+};
 export type Gap = { current?: EnvelopeValue; rows: GapRow[]; skipped: string[] };
 
 const NO_PEOPLE = "No people estimate is given: ";
@@ -62,7 +67,13 @@ function findTarget(ds: Dataset, place: Place, m: MeasureRef, key: TargetKey): F
   }
 }
 
-type Estimate = Pick<Target, "estimate" | "estimateDisplay" | "alreadyThere"> & { why?: string };
+const UNTESTED = {
+  within: "The difference is within the margin of error.",
+  margin: "The difference could not be tested: the source gives no usable margin of error for one of the figures.",
+};
+
+type Estimate = Pick<Target, "estimate" | "estimateDisplay" | "alreadyThere">
+  & Pick<GapRow, "why" | "ahead" | "difference" | "untested">;
 
 /**
  * First match wins. Both values are real numbers: the callers have dropped withheld ones.
@@ -79,12 +90,22 @@ function estimateFor(m: MeasureRef, current: EnvelopeValue, target: EnvelopeValu
     return { estimate: null, estimateDisplay: "Already there", alreadyThere: true };
   }
   const difference = Math.abs(then - now);
-  const gap = current.unit === "usd"
-    ? `Gap in median income: ${usd(difference)}` : `Gap: ${(difference * 100).toFixed(1)} points`;
+  const size = current.unit === "usd" ? usd(difference) : `${(difference * 100).toFixed(1)} points`;
+  const gap = current.unit === "usd" ? `Gap in median income: ${size}` : `Gap: ${size}`;
   const none = (why: string): Estimate => ({ estimate: null, estimateDisplay: gap, alreadyThere: false, why });
   const untested = significant === null ? WHY.margin : WHY.within;
   if (m.better === "") return none(current.unit === "usd" ? WHY.usd : WHY.direction);
-  if (m.id === "denial") return none(WHY.denial);
+  if (isBetter(now, then, m.better)) {
+    // Significant and ahead has already returned "Already there".
+    return {
+      estimate: null, estimateDisplay: `Ahead by ${size}`, alreadyThere: false, ahead: true, difference: size,
+      untested: significant === null ? UNTESTED.margin : UNTESTED.within,
+      ...(m.id === "denial" ? { why: WHY.denial } : {}),
+    };
+  }
+  if (m.id === "denial") {
+    return { ...none(WHY.denial), ...(significant === null ? { untested: UNTESTED.margin } : {}) };
+  }
   if (!behind) return none(untested);
   if (current.unit === "usd") return none(WHY.usd);
   if (m.id === "nobroadband") return none(WHY.broadband);
@@ -108,8 +129,9 @@ export function compareGap(
   const found = wanted.map((key) => findTarget(ds, place, m, key));
   const rows = found.flatMap(({ label, value }): GapRow[] => {
     if (!value || value.value === null) return [];
-    const { why, ...estimate } = estimateFor(m, current, value);
-    return [{ target: value, entry: { label, display: value.display, ...estimate }, ...(why ? { why } : {}) }];
+    const { estimate, estimateDisplay, alreadyThere, ...notes } = estimateFor(m, current, value);
+    const entry = { label, display: value.display, estimate, estimateDisplay, alreadyThere };
+    return [{ target: value, entry, ...notes }];
   });
   const skipped = found.flatMap(({ label, value, missing, line }) => {
     if (value && value.value !== null) return [];

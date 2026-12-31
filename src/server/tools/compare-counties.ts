@@ -85,7 +85,7 @@ function rankingTable({ rows, cells, small }: Table, m: MeasureRef): string {
 /** How a row's reason reads when counted. A missing row's reason names its county, so it is grouped here. */
 function reasonGroup(reason: string, minBlack: number): string {
   if (reason === NOT_AVAILABLE) return "not published for this place";
-  if (reason === `fewer than ${minBlack} Black residents`) return `with fewer than ${num(minBlack)} Black residents`;
+  if (reason === `fewer than ${num(minBlack)} Black residents`) return `with fewer than ${num(minBlack)} Black residents`;
   return reason === "marked use with caution" ? reason : "with no figure published";
 }
 

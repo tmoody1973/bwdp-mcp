@@ -143,7 +143,7 @@
     textIncludes:
       - "Showing 72 of 72 counties. Ranked: 11. Not ranked: 48 not published for this place, 13 with fewer than 1,000 Black residents."
       - "| - | Adams County | Not published for this place |"
-      - "fewer than 1000 Black residents"
+      - "fewer than 1,000 Black residents"
     values:
       - { measure: "own", place: "state", group: black, display: "27.3%" }
       - { measure: "own", place: "001", group: black, display: "Not published for this place" }
@@ -161,6 +161,16 @@
   expect:
     headlineIncludes: "60,900 more Black households owning a home"
     target: { label: "White residents in Wisconsin", estimateDisplay: "60,900" }
+- id: gq-gap-ahead
+  q: What would it take for Black homeownership in Jackson County to reach the best county?
+  tool: calculate_gap
+  args: { measure: "own", place: "053" }
+  expect:
+    headlineIncludes: "52.2 points higher than the comparison figure \"Best county: Ozaukee County\""
+    textIncludes:
+      - "The difference could not be tested: the source gives no usable margin of error for one of the figures."
+      - "| Comparison figure | Their figure | Margin | Difference |"
+    target: { label: "Best county: Ozaukee County", estimateDisplay: "Ahead by 52.2 points" }
 - id: gq-gap-income
   q: What would it take for Black household income to match white households?
   tool: calculate_gap
@@ -478,7 +488,7 @@
       - "equal figures share a rank and are listed in county name order."
       - "| 12 | Fond du Lac County | 40.6% |"
       - "| 12 | Kenosha County | 40.6% |"
-      - "fewer than 1000 Black residents"
+      - "fewer than 1,000 Black residents"
 - id: gq-measure-unknown
   q: How many Black residents own a yacht?
   tool: get_measure

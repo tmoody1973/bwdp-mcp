@@ -1,11 +1,10 @@
 /** get_measure: the published figures for some measures in some places. */
 import { z } from "zod";
 import { noFigure } from "../../core/format.js";
-import { ALL_GROUPS, noteCaveats, OTHER_GROUP_TABLE_CAVEAT, valuesFor } from "../../core/measures.js";
+import { ALL_GROUPS, noteCaveats, untabledCaveats, valuesFor } from "../../core/measures.js";
 import type { EnvelopeValue, Group } from "../../core/types.js";
 import { resolveMeasure, resolvePlaces, type MeasureRef } from "../../data/catalog.js";
 import type { Dataset, Place } from "../../data/load.js";
-import { ACS_CORE_ID } from "../../data/schema.js";
 import {
   baseEnvelope, CARE_CAVEAT, dataLine, echo, errorOutput, figureTable, GROUP_LABELS, SOURCE_DATA_NOTE, sourceLines,
 } from "../envelope.js";
@@ -35,12 +34,10 @@ function headlineFor(values: EnvelopeValue[]): string | undefined {
 }
 
 function caveatsFor(ds: Dataset, values: EnvelopeValue[]): string[] {
-  // A Census figure with no table is one for a group the data names no table for.
-  const untabled = values.some((v) => v.source.id === ACS_CORE_ID && !v.source.table && ds.measureById.has(v.measureId));
   return [
     ...noteCaveats(ds, values),
     ...(values.some((v) => v.reliability === "care") ? [CARE_CAVEAT] : []),
-    ...(untabled ? [OTHER_GROUP_TABLE_CAVEAT] : []),
+    ...untabledCaveats(ds, values),
   ];
 }
 
