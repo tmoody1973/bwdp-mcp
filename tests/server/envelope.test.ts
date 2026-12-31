@@ -98,8 +98,8 @@ test("source lines: one per distinct source and period", () => {
               lastIngested: "2026-12-31T14:14:43.299Z", ingestKind: "site-copy" },
   });
   expect(sourceLines([value("2024", "B1"), value("2024", "B1"), value("2019")])).toEqual([
-    "Source: Survey, 2024, table B1. https://s.test (copied from the site on 2026-12-31)",
-    "Source: Survey, 2019. https://s.test (copied from the site on 2026-12-31)",
+    "[1] Source: Survey, 2024, table B1. https://s.test (copied from the site on 2026-12-31)",
+    "[2] Source: Survey, 2019. https://s.test (copied from the site on 2026-12-31)",
   ]);
   expect(sourceLines([])).toEqual([]);
 });

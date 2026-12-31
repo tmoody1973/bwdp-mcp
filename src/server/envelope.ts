@@ -63,14 +63,39 @@ export function baseEnvelope(ds: Dataset, view: Envelope["view"], query: Record<
   };
 }
 
-function sourceLine({ source }: EnvelopeValue): string {
-  const table = source.table ? `, table ${source.table}` : "";
-  return `Source: ${source.name}, ${source.period}${table}. ${source.url} (copied from the site on ${day(source.lastIngested)})`;
+export const CARE_CAVEAT = 'Figures marked "use with caution" carry the site\'s own reliability flag.';
+
+/** Longest slice of unknown user wording repeated back in an error. */
+const MAX_ECHO = 80;
+export const echo = (input: string): string => JSON.stringify(input.slice(0, MAX_ECHO));
+
+const OTHER_LINKS = " Link shown for the first of these figures; "
+  + "each place's own link is in the structured data (structuredContent.values).";
+
+/** The name is part of the key: published rows of one source and period name different tables in it. */
+const sourceKey = ({ source }: EnvelopeValue): string =>
+  JSON.stringify([source.id, source.name, source.table, source.period]);
+
+/** One entry per distinct source, in first-appearance order. The table and the lines both number from this. */
+function numberSources(values: EnvelopeValue[]) {
+  const found = new Map<string, { ref: string; source: EnvelopeValue["source"]; urls: Set<string> }>();
+  for (const value of values) {
+    const key = sourceKey(value);
+    const entry = found.get(key) ?? { ref: `[${found.size + 1}]`, source: value.source, urls: new Set<string>() };
+    entry.urls.add(value.source.url);
+    found.set(key, entry);
+  }
+  return found;
 }
 
-/** Whole lines are compared, so two tables from one source and period both stay cited. */
+/** Numbered to match the Source column of figureTable when both get the same values. */
 export function sourceLines(values: EnvelopeValue[]): string[] {
-  return [...new Set(values.map(sourceLine))];
+  return [...numberSources(values).values()].map(({ ref, source, urls }) => {
+    const table = source.table ? `, table ${source.table}` : "";
+    const line = `${ref} Source: ${source.name}, ${source.period}${table}. ${source.url} `
+      + `(copied from the site on ${day(source.lastIngested)})`;
+    return urls.size > 1 ? line + OTHER_LINKS : line;
+  });
 }
 
 export function dataLine(ds: Dataset): string {
@@ -87,8 +112,8 @@ function cellText(cell: Cell): string {
   return `[${escapeCell(cell.t).replaceAll("]", "\\]")}](${url})`;
 }
 
-export function mdTable(heads: string[], rows: Cell[][]): string {
-  const line = (cells: Cell[]) => `| ${cells.map(cellText).join(" | ")} |`;
+export function mdTable(heads: string[], rows: Cell[][], pad = " "): string {
+  const line = (cells: Cell[]) => `|${cells.map((cell) => `${pad}${cellText(cell)}${pad}`).join("|")}|`;
   return [line(heads), `|${heads.map(() => "---").join("|")}|`, ...rows.map(line)].join("\n");
 }
 
@@ -104,12 +129,15 @@ export const formatMargin = (margin: number | null, unit: Unit): string =>
 
 /** The one table of figures, shared by every tool that lists values. */
 export function figureTable(values: EnvelopeValue[]): string {
+  const sources = numberSources(values);
   return mdTable(
-    ["Place", "Measure", "Group", "Figure", "Margin", "Base", "Reliability", "Period"],
+    ["Place", "Measure", "Group", "Figure", "Margin", "Base", "Reliability", "Period", "Source"],
     values.map((v) => [
       v.placeName, v.measureTitle, GROUP_LABELS[v.group], v.display, formatMargin(v.margin, v.unit),
       v.base === null ? "not published" : num(v.base), RELIABILITY[v.reliability], v.source.period,
+      sources.get(sourceKey(v))!.ref,
     ]),
+    "", // unpadded: hundreds of rows for all_counties, and the text has a size budget
   );
 }
 

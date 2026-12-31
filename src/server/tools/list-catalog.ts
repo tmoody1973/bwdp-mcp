@@ -4,7 +4,7 @@ import { num } from "../../core/format.js";
 import type { Envelope } from "../../core/types.js";
 import { allMeasures, resolveTopic, type MeasureRef } from "../../data/catalog.js";
 import type { Dataset, Topic } from "../../data/load.js";
-import { baseEnvelope, dataLine, errorOutput, mdTable, SOURCE_DATA_NOTE } from "../envelope.js";
+import { baseEnvelope, dataLine, echo, errorOutput, mdTable, SOURCE_DATA_NOTE } from "../envelope.js";
 import type { ToolDef } from "./tool-def.js";
 
 type Table = NonNullable<Envelope["tables"]>[number];
@@ -14,9 +14,6 @@ const BETTER = { high: "higher", low: "lower", "": "" } as const;
 
 /** Some topics, such as economy, have no measures of their own: the site builds them from parts. */
 const areasOf = (topic: Topic): string[] => [topic.id, ...(topic.parts ?? [])];
-
-/** Longest slice of unknown user wording repeated back in an error. */
-const MAX_ECHO = 80;
 
 function topicTable(ds: Dataset, measures: MeasureRef[]): Table {
   const count = (topic: Topic) => measures.filter((m) => areasOf(topic).includes(m.area)).length;
@@ -51,7 +48,7 @@ export const listCatalog: ToolDef<typeof inputSchema> = {
     const areas = new Set<string>();
     for (const input of topics) {
       const found = resolveTopic(ds, input);
-      if (!found.ok) return errorOutput(ds, { topics }, `No topic matches ${JSON.stringify(input.slice(0, MAX_ECHO))}.`, found.candidates);
+      if (!found.ok) return errorOutput(ds, { topics }, `No topic matches ${echo(input)}.`, found.candidates);
       areasOf(found.value).forEach((area) => areas.add(area));
     }
 
