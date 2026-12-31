@@ -263,13 +263,14 @@ describe("a listing the site calls old", () => {
 });
 
 const NEAREST = "Nearest listed need, from this project's own word list (not the site's): ";
-const CHOSEN = 'Listings under "Nearest listed need" were chosen by this project\'s word list, not by the site.';
+const CHOSEN = 'Listings under "Nearest listed need" were chosen by this project\'s word list, not by the site: ';
+const RENT_NOTE = "This listing's description does not mention renting or eviction. Ask the agency whether it helps renters.";
 
 describe("the plain-word list", () => {
   const listings = findPrograms(ds, {});
 
   test("names only needs the data has, never a data or business one", () => {
-    for (const need of Object.values(PROGRAM_WORDS).flat()) {
+    for (const need of Object.values(PROGRAM_WORDS).flatMap((entry) => entry.needs)) {
       const areas = listings.filter((p) => p.need === need).map((p) => p.area);
       expect(areas.length, need).toBeGreaterThan(0);
       expect(areas.filter((a) => a === "biz" || a === "data"), need).toEqual([]);
@@ -295,7 +296,8 @@ describe("the plain-word list", () => {
     expect(o.text.indexOf(NEAREST)).toBeLessThan(o.text.indexOf("**"));
     expect(o.text).toContain("Needs listed: ");
     expect(o.text).toContain(BUSINESS);
-    expect(o.envelope.caveats).toEqual(expect.arrayContaining([CHOSEN, SCOPE, CRISIS]));
+    const chosen = o.envelope.programs!.map((p) => `${p.name} (${p.need})`).join("; ");
+    expect(o.envelope.caveats).toEqual(expect.arrayContaining([`${CHOSEN}${chosen}.`, SCOPE, CRISIS]));
   });
 
   test("help with rent behaves like rent", () => {
@@ -318,7 +320,7 @@ describe("the plain-word list", () => {
   test.each(["homeless", "suicide", "housing", "car insurance"])("adds nothing for %s", (need) => {
     const o = findHelp.run(ds, { need });
     expect(o.text).not.toContain(NEAREST);
-    expect(o.envelope.caveats).not.toContain(CHOSEN);
+    expect(o.envelope.caveats.filter((c) => c.startsWith(CHOSEN))).toEqual([]);
     expect(o.envelope.programs).toEqual(findPrograms(ds, { need }));
     expect(o.text).toContain(CRISIS);
   });
@@ -326,5 +328,40 @@ describe("the plain-word list", () => {
   test("an area still narrows the added listings", () => {
     expect(findHelp.run(ds, { need: "rent", area: "jobs" }).envelope.programs).toEqual([]);
     expect(findHelp.run(ds, { need: "rent", area: "biz" }).envelope.programs).toEqual([]);
+  });
+});
+
+describe("the trimmed word list", () => {
+  test("a mixed answer names which listing the word list chose", () => {
+    expect(findHelp.run(ds, { need: "health insurance" }).envelope.caveats)
+      .toContain(`${CHOSEN}ACCESS Wisconsin (BadgerCare Plus).`);
+  });
+
+  test.each(["rent", "renting", "renter", "eviction", "evicted"])("%s says the listing does not mention renting", (need) => {
+    const o = findHelp.run(ds, { need });
+    expect(o.text).toContain(`${NEAREST}Buying or keeping a home.\n${RENT_NOTE}\n`);
+    expect(o.envelope.caveats).toContain(RENT_NOTE);
+  });
+
+  test("the renting note stays off other words, and off an answer that adds nothing", () => {
+    for (const o of [findHelp.run(ds, { need: "mortgage" }), findHelp.run(ds, { need: "rent", area: "jobs" })]) {
+      expect(o.text).not.toContain(RENT_NOTE);
+    }
+  });
+
+  test("the renting note is still true of the listings", () => {
+    const home = findPrograms(ds, {}).filter((p) => p.need === "Buying or keeping a home");
+    expect(home.length).toBeGreaterThan(0);
+    for (const p of home) expect(`${p.name} ${p.whatItDoes} ${p.whoCanUse}`).not.toMatch(/\b(rent|evict)/i);
+  });
+
+  test.each(["jail", "unemployment", "bills", "landlord"])("%s was cut", (need) => {
+    expect(findHelp.run(ds, { need }).text).not.toContain(NEAREST);
+  });
+
+  test("foreclosed reaches what foreclosure does", () => {
+    expect(findHelp.run(ds, { need: "foreclosed" }).envelope.programs)
+      .toEqual(findHelp.run(ds, { need: "foreclosure" }).envelope.programs);
+    expect(findHelp.run(ds, { need: "foreclosed" }).envelope.programs).toHaveLength(1);
   });
 });

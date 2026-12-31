@@ -1,6 +1,6 @@
 /** find_help: the programs the site links to. */
 import { z } from "zod";
-import { nearestNeeds } from "../../core/program-words.js";
+import { nearestEntries } from "../../core/program-words.js";
 import { findPrograms, searchWords } from "../../core/programs.js";
 import { echo, SOURCE_DATA_NOTE } from "../envelope.js";
 import { distinctNeeds, listingAnswer } from "../listing.js";
@@ -29,11 +29,16 @@ function searchedLine(need: string): string {
 type Programs = ReturnType<typeof findPrograms>;
 
 /** What the word list adds to the literal matches, from the listings this request may see. */
-function nearestListings(need: string, open: Programs, literal: Programs): Programs {
-  const wanted = new Set(nearestNeeds(need));
+function nearestListings(need: string, open: Programs, literal: Programs): { nearest: Programs; notes: string[] } {
+  const entries = nearestEntries(need);
+  const wanted = new Set(entries.flatMap((entry) => entry.needs));
   const key = (p: Programs[number]): string => `${p.need}|${p.name}`; // names repeat across needs
   const already = new Set(literal.map(key));
-  return open.filter((p) => wanted.has(p.need) && !already.has(key(p)));
+  const nearest = open.filter((p) => wanted.has(p.need) && !already.has(key(p)));
+  const shown = new Set(nearest.map((p) => p.need));
+  // A note is said only when a listing it speaks about is added.
+  const notes = entries.filter((entry) => entry.needs.some((n) => shown.has(n))).flatMap((entry) => entry.note ?? []);
+  return { nearest, notes: [...new Set(notes)] };
 }
 
 /** Says the person's word found nothing before showing what is nearest. */
@@ -62,10 +67,10 @@ export const findHelp: ToolDef<typeof inputSchema> = {
     const visible = (p: Programs[number]): boolean => p.area === area || open(p);
     const inArea = findPrograms(ds, area ? { area } : {}).filter(visible);
     const programs = findPrograms(ds, { ...(need ? { need } : {}), ...(area ? { area } : {}) }).filter(visible);
-    const nearest = need === undefined ? [] : nearestListings(need, inArea, programs);
+    const { nearest, notes } = need === undefined ? { nearest: [], notes: [] } : nearestListings(need, inArea, programs);
     const searched = need ?? area;
     return listingAnswer(ds, {
-      query: input, place: input.place, programs, nearest,
+      query: input, place: input.place, programs, nearest, nearestNotes: notes,
       ...(need !== undefined && nearest.length > 0 ? { nearestOnly: nearestHeadline(need, nearest) } : {}),
       subject: need === undefined ? undefined : echo(need),
       searched: searched === undefined ? "this request" : echo(searched),

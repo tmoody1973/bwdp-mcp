@@ -8,7 +8,10 @@ import { baseEnvelope, CARE_CAVEAT, dataLine, echo, errorOutput, mdTable } from 
 const SCOPE = "The site does not sort programs by county. Some serve only certain areas; read each description.";
 const STARRED = "* means use with caution.";
 const NEAREST = "Nearest listed need, from this project's own word list (not the site's)";
-const CHOSEN = 'Listings under "Nearest listed need" were chosen by this project\'s word list, not by the site.';
+/** Names each one, so a reader of the structured data can tell them from the literal matches. */
+const chosenCaveat = (nearest: Programs): string =>
+  `Listings under "Nearest listed need" were chosen by this project's word list, not by the site: `
+  + `${nearest.map((p) => `${p.name} (${p.need})`).join("; ")}.`;
 
 type Programs = NonNullable<Envelope["programs"]>;
 type Table = NonNullable<Envelope["tables"]>[number];
@@ -22,6 +25,8 @@ type Listing = {
   matched?: string | undefined;
   /** Listings the word list added: never counted as matches, and printed under their own line. */
   nearest?: Programs;
+  /** What a reader must know about the added listings; printed under their line and kept as caveats. */
+  nearestNotes?: string[];
   /** The headline when only the word list found something. */
   nearestOnly?: string;
   /** A line beside the needs list when nothing matched. */
@@ -50,9 +55,10 @@ function programBlocks({ programs, grouped }: Listing, now: Date): string[] {
     [`### ${need}`, ...programs.filter((p) => p.need === need).map(block)]);
 }
 
-function nearestBlocks(nearest: Programs, now: Date): string[] {
+function nearestBlocks({ nearest = [], nearestNotes = [] }: Listing, now: Date): string[] {
   if (nearest.length === 0) return [];
-  return [`${NEAREST}: ${distinctNeeds(nearest).join(", ")}.`, ...nearest.map((p) => programText(p, now))];
+  const line = [`${NEAREST}: ${distinctNeeds(nearest).join(", ")}.`, ...nearestNotes].join("\n");
+  return [line, ...nearest.map((p) => programText(p, now))];
 }
 
 function foundBlocks(listing: Listing, copied: string, now: Date): string[] {
@@ -66,7 +72,7 @@ function foundBlocks(listing: Listing, copied: string, now: Date): string[] {
   return [
     ...(programs.length + nearest.length > 0 ? [from] : []),
     ...programBlocks(listing, now),
-    ...nearestBlocks(nearest, now),
+    ...nearestBlocks(listing, now),
     ...(programs.length === 0 ? [needs] : []),
   ];
 }
@@ -101,7 +107,7 @@ export function listingAnswer(ds: Dataset, listing: Listing): ToolOutput {
   const tables = statewide(listing.tables ?? [], place);
   const starred = tables.some((t) => t.rows.flat().some((cell) => typeof cell === "string" && cell.endsWith(" *")));
   const caveats = [
-    ...(nearest.length > 0 ? [CHOSEN] : []),
+    ...(nearest.length > 0 ? [chosenCaveat(nearest), ...(listing.nearestNotes ?? [])] : []),
     ...(listed.length > 0 ? [SCOPE] : []),
     ...(place ? [`This list is not filtered to ${place.name}.`] : []),
     ...(starred ? [STARRED, CARE_CAVEAT] : []),
