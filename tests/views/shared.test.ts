@@ -38,6 +38,14 @@ test("a bar says its figure, margin and statewide mark in words", () => {
   expect(svg.querySelectorAll(".mark")).toHaveLength(1);
 });
 
+test("the margin line sits on a band of page colour, so it shows where it crosses the bar", () => {
+  const svg = chart();
+  const [casing, line] = [svg.querySelector(".casing")!, svg.querySelector(".margin")!];
+  expect(casing.nextElementSibling).toBe(line);
+  for (const name of ["x1", "x2", "y1", "y2"]) expect(casing.getAttribute(name)).toBe(line.getAttribute(name));
+  expect(chart({ margin: null }).querySelector(".casing")).toBeNull();
+});
+
 test("a null margin draws no margin line, and no mark without a statewide figure", () => {
   const svg = chart({ margin: null, marginText: "margin not published" });
   expect(svg.querySelectorAll(".margin, .mark")).toHaveLength(0);

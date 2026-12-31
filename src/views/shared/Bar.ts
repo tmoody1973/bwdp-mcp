@@ -30,7 +30,8 @@ export function bar({ label, value, max, margin, marginText, mark, display }: Ba
     shape("rect", { class: "fill", x: 0, y: 3, width: at(value), height: 18, rx: 3 }),
   );
   if (margin !== null) {
-    svg.append(shape("line", { class: "margin", x1: at(value - margin), x2: at(value + margin), y1: 12, y2: 12 }));
+    const ends = { x1: at(value - margin), x2: at(value + margin), y1: 12, y2: 12 };
+    svg.append(shape("line", { class: "casing", ...ends }), shape("line", { class: "margin", ...ends }));
   }
   if (mark) svg.append(shape("line", { class: "mark", x1: at(mark.value), x2: at(mark.value), y1: 0, y2: 24 }));
   return svg;
