@@ -1,83 +1,83 @@
-# bwdp-mcp handoff package
+# bwdp-mcp
 
-Everything needed to build and run the Black Wisconsin Data MCP server in Claude Code: the product and technical documents, the Claude Code context system, deployment configs for the Hetzner VPS, and a kickoff prompt built for the Superpowers skills.
+This is an MCP server: a small program that lets AI assistants call tools. Its tools answer questions about the data on the [Black Wisconsin Data Project site](https://data.fieldsinstitute.org/).
 
-## Start here
+Unofficial experiment by Tarik Moody. Data from the Black Wisconsin Data Project. Not operated by the Fields Institute.
 
-1. **You, once:** provision the Hetzner server by following `infra/hetzner/SERVER_SETUP.md` (about 30 minutes). Do it while Claude builds P0–P3; the server is only needed at P4.
-2. **You, in Claude Code:** open a fresh session in this folder and paste `KICKOFF.md` (the boxed part). Claude imports the package into a repo and runs the design check, plans, and build with Superpowers.
-3. **Approve at each gate:** design, plans, P0, P1, P2, P3, launch. The kickoff prompt lists the exact messages for each gate.
+- Every number comes from a copy of the site's data. Figures in answers come with their source, the period they cover and the date they were copied.
+- Nothing is estimated or forecast.
+- It is not deployed yet. There is no hosted address to connect to. You run it on your own computer.
 
-## What is inside
+One gap to know about: the list of places from `list_catalog` shows each place's Black resident count without a source or period beside it.
 
-| Path | What it is |
-|---|---|
-| `KICKOFF.md` | The prompt to paste into Claude Code, plus the follow-up messages for each gate |
-| `docs/PRD.md` | Product requirements: personas, tool rationale, 7 case studies, responsible-data rules |
-| `docs/TECH_SPEC.md` | Technical contract: architecture, data model, all 47 sources and their access modes, 14 tool specs, 5 MCP App views, security, testing, Hetzner deploy, Claude Code build method |
-| `docs/sources_catalog.md` | All 47 tracked sources and all 278 library entries, generated from the site |
-| `docs/architecture.png` | Architecture diagram (source in `architecture.mmd`) |
-| `docs/research-notes.md` | Research notes and links used to write the specs |
-| `context/CLAUDE.md` | Project memory for Claude Code (short, commands and hard rules) |
-| `context/AGENTS.md` | Tool-neutral agent roles; imported by `CLAUDE.md` |
-| `context/.claude/rules/` | Path-scoped rules for server, views, data, and tests |
-| `context/.claude/agents/` | `source-verifier`, `view-reviewer`, `spec-reviewer` subagents |
-| `context/.claude/settings.json` | Stop hook: `pnpm check` must pass before Claude can finish |
-| `infra/Dockerfile` | Multi-stage production image (node:22-slim, non-root, healthcheck) |
-| `infra/docker-compose.yml` | `mcp` + `caddy` services for the VPS (`/opt/bwdp-mcp`) |
-| `infra/Caddyfile` | Automatic HTTPS, streaming-safe reverse proxy to port 3001 |
-| `infra/deploy.sh` | Pull, restart, wait for `/healthz` |
-| `infra/.env.example` | Server environment (`BWDP_DOMAIN`, `IMAGE_TAG`, optional API keys) |
-| `infra/hetzner/SERVER_SETUP.md` | Full VPS runbook: server, firewall, DNS, hardening, Docker, first deploy, secrets, operations, troubleshooting |
-| `.github/workflows/deploy.yml` | Test, build to GHCR, SSH deploy, verify public health |
-| `.github/workflows/ingest-live.yml` | Nightly data refresh, PR for review, Linear issue on failure |
+## Tools
 
-## Where each file goes in the repo
+| Tool | Title | What it does |
+|---|---|---|
+| `list_catalog` | List topics, measures and places | Shows the topic, measure and place ids the other tools accept. |
+| `get_measure` | Get a measure | Figures for one or more measures and places. |
+| `explain_change` | Explain a change over time | Says whether a change between two periods is larger than the margin of error. |
+| `compare_counties` | Compare counties | Ranks counties on one measure. |
+| `calculate_gap` | What would it take | The gap between the Black figure and a comparison figure. |
+| `find_help` | Find help | Programs the site lists for everyday needs. |
+| `find_business_support` | Find business support | Loans, contracts, advice and networks for businesses. |
+| `search_sources` | Search data sources | Searches the site's data sources. |
+| `get_source` | Get one source | Details and links for one source. |
+| `get_data_status` | Data freshness | How new each tracked source is and when it was copied. |
+| `search_library` | Search the research library | Searches the reports, dashboards and datasets the site links to. |
+| `search_clinical_trials` | Search clinical trials in Wisconsin | Studies from the site's copied list. A study may have closed or changed since. |
+| `get_topic_brief` | Topic brief | One of the site's topic pages as a sourced summary. |
 
-Claude does this in kickoff Step 1; the table is here so you can check it.
+The server also offers prompts and read-only `bwdp://` resources.
 
-| Package file | Repo location |
-|---|---|
-| `docs/*` | `docs/` |
-| `context/CLAUDE.md`, `context/AGENTS.md` | repo root |
-| `context/.claude/**` | `.claude/**` |
-| `infra/Dockerfile` | `Dockerfile` |
-| `infra/docker-compose.yml`, `infra/Caddyfile` | `deploy/` (the same files live at `/opt/bwdp-mcp` on the server) |
-| `infra/deploy.sh` | `deploy/deploy.sh` |
-| `infra/hetzner/SERVER_SETUP.md` | `infra/hetzner/SERVER_SETUP.md` |
-| `.github/workflows/*` | `.github/workflows/` |
+## Run it
 
-## Prerequisites
+You need Node 22 or newer and pnpm.
 
-| Tool | Purpose |
-|---|---|
-| Claude Code (recent version) | Build environment |
-| Superpowers plugin (`/plugin install superpowers@claude-plugins-official`) | Brainstorm, plan, TDD, review workflow |
-| MCP Apps skills (`/plugin marketplace add modelcontextprotocol/ext-apps`, then `/plugin install mcp-apps@mcp-apps`) | Guides Claude through MCP App views |
-| Linear MCP (`claude mcp add --transport http linear-server https://mcp.linear.app/mcp`) | Issues per task; a `bwdp-mcp` project |
-| GitHub account and organization | Repo, GHCR container registry, Actions secrets |
-| Hetzner Cloud account | The VPS (CX23 or larger, backups on) and a domain A record |
-| Node 22 and pnpm | Local dev and `pnpm check` |
-
-## How hosting works
-
-```
-GitHub push to main
-  -> Actions: pnpm check + pnpm audit:sources
-  -> build image, push ghcr.io/<org>/bwdp-mcp:<sha>
-  -> SSH to Hetzner as `deploy`
-  -> /opt/bwdp-mcp/deploy.sh: docker compose pull && up -d, wait for /healthz
-  -> public check: https://<domain>/healthz
-
-VPS (Ubuntu 24.04, CX23)
-  Caddy :80/:443  --TLS, streaming-->  mcp :3001 (Node, non-root, internal)
-  Hetzner Cloud Firewall: 22 (restricted), 80, 443
+```sh
+pnpm install
+pnpm check                # type check, lint and tests
+pnpm -s start -- --stdio  # for an assistant on the same computer
+pnpm dev                  # HTTP for development, on port 3001 at /mcp
 ```
 
-MCP hosts connect to `https://<domain>/mcp`: Claude Desktop and claude.ai as a custom connector, Claude Code with `claude mcp add --transport http bwdp https://<domain>/mcp`, ChatGPT and VS Code with the same URL.
+Keep the `-s` in the stdio command. Without it, pnpm prints a banner that breaks the connection.
 
-## Notes
+## Add it to Claude Code
 
-The repo placeholders `FIELDS_ORG` (in `infra/docker-compose.yml`) and the domain `data-mcp.fieldsinstitute.org` are examples. Claude asks for the real values in kickoff Step 2 and updates the files.
+Replace `<path>` with the folder that holds this project.
 
-The server is read-only and stores no user data. Add authentication (OAuth) before adding any write tool.
+```sh
+claude mcp add bwdp -- pnpm -s --dir <path> start -- --stdio
+```
+
+## Where the data comes from
+
+The figures, sources, programs, research library and study list are copied from the Black Wisconsin Data Project site into `data/`. Three sources may be cited but not copied: Pew Research Center, the Williams Institute and the 2020 U.S. Religion Census. For those, the server gives the link and no figure.
+
+To take a new copy:
+
+```sh
+pnpm extract --fetch   # downloads the site's page and rewrites data/
+pnpm check
+pnpm audit:sources     # checks that every figure still has its source
+```
+
+Do not edit `data/bwdp.json` by hand. A new copy can change figures, so some tests may then need review.
+
+## How numbers are handled
+
+Figures are copied, not recalculated. The server works out new figures only in three documented calculations:
+
+1. **Change over time** (`explain_change`): the difference between two periods, tested against the margins of error.
+2. **County comparison** (`compare_counties`): the order of the counties. Counties with very few Black residents are not ranked by default.
+3. **Gap** (`calculate_gap`): the difference from a comparison figure and, only where the data supports it, a count of people or households. It shows scale. It is not a forecast.
+
+When the site marks a figure "use with caution", the answer says so. When a figure is not published for a place, the answer says that and shows no number.
+
+## More
+
+- Product rules: `docs/PRD.md`
+- Technical contract: `docs/TECH_SPEC.md`
+- Where the build differs from those two: `docs/DESIGN_NOTES.md`
+- Why things were decided: `docs/decisions/`

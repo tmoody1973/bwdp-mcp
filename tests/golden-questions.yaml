@@ -206,7 +206,7 @@
   args: { need: "yacht repair" }
   expect:
     headlineIncludes: "No listed program matches \"yacht repair\"."
-    textIncludes: ["Needs listed: Health insurance", "list_catalog"]
+    textIncludes: ["If you or someone you know is struggling, call or text 988, any time.", "Needs listed: Health insurance", "list_catalog"]
 - id: gq-business-no-place
   q: Who helps Black-owned businesses in Atlantis County?
   tool: find_business_support
@@ -220,7 +220,7 @@
   args: { query: "home loan", trackedOnly: true }
   expect:
     headlineIncludes: "2 source(s) match."
-    textIncludes: ["(id: hmda)", "(id: hmda-loans)", "the copy date is when this project copied the site."]
+    textIncludes: ["**Consumer Financial Protection Bureau, home loan data (HMDA)** (id: hmda)", "(id: hmda-loans)", "the copy date is when this project copied the site."]
 - id: gq-21
   q: Where do the third-grade reading figures come from?
   tool: get_source
@@ -298,7 +298,7 @@
   args: { need: "help with rent" }
   expect:
     headlineIncludes: "No listing uses the word \"rent\". 1 listed under the nearest need."
-    textOrder: ["Nearest listed need, from this project's own word list (not the site's): Buying or keeping a home.", "**HUD-approved housing counselors**", "Needs listed:"]
+    textOrder: ["Nearest listed need, from this project's own word list (not the site's): Buying or keeping a home.", "This listing's description does not mention renting or eviction. Ask the agency whether it helps renters.", "**HUD-approved housing counselors**", "Needs listed:"]
 - id: gq-help-food-stamps
   q: Where do I get food stamps?
   tool: find_help
@@ -318,6 +318,7 @@
   args: { topic: "faith" }
   expect:
     textIncludes: ["See source", "may be cited but not copied", "(not copied)"]
+# fixture: published.228 (b 43.5, year "Fiscal 2024", q care)
 - id: gq-brief-care
   q: What about childcare for Black families?
   tool: get_topic_brief
@@ -332,3 +333,173 @@
   expect:
     isError: true
     textIncludes: ["No topic matches \"astronomy\".", "diaspora (Black Diaspora)"]
+# fixture: places.0.m.income.b (43296); meta.period
+- id: gq-brief-economy
+  q: How is Black Wisconsin doing economically?
+  tool: get_topic_brief
+  args: { topic: "economy" }
+  expect:
+    headlineIncludes: "Median household income for Black residents: $43,296 (2020-2024)."
+# fixture: published.226 (b 1664, year January 2025)
+- id: gq-brief-homelessness
+  q: How many Black residents are homeless?
+  tool: get_topic_brief
+  args: { topic: "homelessness" }
+  expect:
+    headlineIncludes: "Black residents counted as homeless on one night for Black residents: 1,664 (January 2025)."
+# fixture: places.0.m.poverty.b (0.2731); meta.period
+- id: gq-brief-poverty
+  q: What does poverty look like for Black Wisconsin?
+  tool: get_topic_brief
+  args: { topic: "poverty" }
+  expect:
+    headlineIncludes: "Poverty rate for Black residents: 27.3% (2020-2024)."
+# fixture: places.0.m.bachelors.b (0.167); meta.period
+- id: gq-brief-education
+  q: How is Black Wisconsin doing in education?
+  tool: get_topic_brief
+  args: { topic: "education" }
+  expect:
+    headlineIncludes: "Adults with a bachelor's degree or higher for Black residents: 16.7% (2020-2024)."
+# fixture: published.432 (b 64.4, year 2020-2024)
+- id: gq-brief-families
+  q: What do Black families in Wisconsin look like?
+  tool: get_topic_brief
+  args: { topic: "families" }
+  expect:
+    headlineIncludes: "Families led by a woman, no spouse present for Black residents: 64.4% (2020-2024)."
+# fixture: published.124 (b 12.5, year 2024)
+- id: gq-brief-babies
+  q: How are Black mothers and babies doing?
+  tool: get_topic_brief
+  args: { topic: "babies" }
+  expect:
+    headlineIncludes: "Infant deaths per 1,000 live births for Black residents: 12.5 (2024)."
+# fixture: places.0.m.uninsured.b (0.0698); meta.period
+- id: gq-brief-health
+  q: How many Black residents lack health insurance?
+  tool: get_topic_brief
+  args: { topic: "health" }
+  expect:
+    headlineIncludes: "Without health insurance for Black residents: 7.0% (2020-2024)."
+# fixture: published.382 (b 41.4, year 2025)
+- id: gq-brief-diseases
+  q: Which health conditions affect Black residents?
+  tool: get_topic_brief
+  args: { topic: "diseases" }
+  expect:
+    headlineIncludes: "Adults told they have high blood pressure for Black residents: 41.4% (2025)."
+# fixture: published.430 (b 12.4, year through 2026)
+- id: gq-brief-trials
+  q: Are Black residents represented in health studies?
+  tool: get_topic_brief
+  args: { topic: "trials" }
+  expect:
+    headlineIncludes: "Black share of people in Wisconsin-only studies for Black residents: 12.4% (through 2026)."
+# fixture: published.274 (b 4.7, year 2025)
+- id: gq-brief-biohealth
+  q: How many Black people work in biohealth?
+  tool: get_topic_brief
+  args: { topic: "biohealth" }
+  expect:
+    headlineIncludes: "Black share of biohealth-industry jobs for Black residents: 4.7% (2025)."
+# fixture: places.0.m.nobroadband.b (0.0989); meta.period
+- id: gq-brief-technology
+  q: How many Black households lack broadband?
+  tool: get_topic_brief
+  args: { topic: "technology" }
+  expect:
+    headlineIncludes: "Homes without broadband internet for Black residents: 9.9% (2020-2024)."
+# fixture: places.0.m.unemployed.b (0.0923); meta.period
+- id: gq-brief-jobs
+  q: What is Black unemployment in Wisconsin?
+  tool: get_topic_brief
+  args: { topic: "jobs" }
+  expect:
+    headlineIncludes: "Unemployment rate for Black residents: 9.2% (2020-2024)."
+# fixture: places.0.m.income.b (43296); meta.period
+- id: gq-brief-money
+  q: How are Black households doing on income and lending?
+  tool: get_topic_brief
+  args: { topic: "money" }
+  expect:
+    headlineIncludes: "Median household income for Black residents: $43,296 (2020-2024)."
+# fixture: published.231 (b 2045, year 2024)
+- id: gq-brief-business
+  q: How many Black-owned businesses are there?
+  tool: get_topic_brief
+  args: { topic: "business" }
+  expect:
+    headlineIncludes: "Black-owned businesses with employees for Black residents: 2,045 (2024)."
+# fixture: published.126 (b 43, year November 2026)
+- id: gq-brief-incarceration
+  q: How many people in state prison are Black?
+  tool: get_topic_brief
+  args: { topic: "incarceration" }
+  expect:
+    headlineIncludes: "Share of men in state prison for Black residents: 43% (November 2026)."
+# No statewide figure: the server says the site publishes this topic by county only (headline ruling), not "No figure".
+- id: gq-brief-safety
+  q: How safe is Black Wisconsin?
+  tool: get_topic_brief
+  args: { topic: "safety" }
+  expect:
+    headlineIncludes: "the site publishes this topic's measures by county only"
+    textIncludes: ["If you or someone you know is struggling, call or text 988, any time."]
+# fixture: diaspora.0 (g "African American", n 265380)
+- id: gq-brief-diaspora
+  q: Who makes up the Black diaspora in Wisconsin?
+  tool: get_topic_brief
+  args: { topic: "diaspora" }
+  expect:
+    headlineIncludes: "Black Diaspora in Wisconsin: the site gives tables for this topic and no single headline figure."
+    textOrder: ["### How people identified in 2020", "| African American | 265,380 |"]
+# fixture: lists.sections.lgbtq.0.rows.0
+- id: gq-brief-lgbtq
+  q: What does the data say about LGBTQ+ Black residents?
+  tool: get_topic_brief
+  args: { topic: "lgbtq" }
+  expect:
+    headlineIncludes: "LGBTQ+ in Wisconsin: the site gives tables for this topic and no single headline figure."
+    textOrder: ["| Gay, lesbian or bisexual | 6.0% * | 4.4% to 8.1% |", "(copied from the site on", "| Share of all Wisconsin adults who are LGBT | See source |", "(not copied)"]
+- id: gq-brief-county-none
+  q: What is known about Black families in Adams County?
+  tool: get_topic_brief
+  args: { topic: "families", place: "001" }
+  expect:
+    headlineIncludes: "Families: not published for Adams County. Call again without a place for the statewide figures."
+- id: gq-compare-ties
+  q: Which counties have the lowest share of chronically absent Black students?
+  tool: compare_counties
+  args: { measure: "p:students-who-are-chronically-absent", limit: 72 }
+  expect:
+    textIncludes:
+      - "equal figures share a rank and are listed in county name order."
+      - "| 12 | Fond du Lac County | 40.6% |"
+      - "| 12 | Kenosha County | 40.6% |"
+      - "fewer than 1000 Black residents"
+- id: gq-measure-unknown
+  q: How many Black residents own a yacht?
+  tool: get_measure
+  args: { measures: ["yachts"], places: ["state"] }
+  expect:
+    isError: true
+    headlineIncludes: "No measure matches \"yachts\"."
+- id: gq-23-kind
+  q: Which free data services need a key?
+  tool: search_library
+  args: { kind: "API, free key" }
+  expect:
+    headlineIncludes: "8 source(s) match."
+- id: gq-catalog-topic
+  q: What can you tell me about housing?
+  tool: list_catalog
+  args: { topics: ["housing"] }
+  expect:
+    textIncludes: ["| housing | Housing | 1 |"]
+- id: gq-status-stale
+  q: Is any of the data out of date?
+  tool: get_data_status
+  args: { staleOnly: true }
+  expect:
+    headlineIncludes: "No source can be marked stale yet: this server has not fetched any source itself."
