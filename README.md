@@ -10,6 +10,87 @@ Unofficial experiment by Tarik Moody. Data from the Black Wisconsin Data Project
 
 One gap to know about: the list of places from `list_catalog` shows each place's Black resident count with its period but no source. The site also publishes a second, larger statewide count, and its data does not state here how the two differ.
 
+## Who it is for, and what to ask
+
+You do not need to know the tool names. Connect the server to an AI assistant ([claude.ai](#add-it-to-claudeai) or [Claude Code](#add-it-to-claude-code)), then ask in plain words. The assistant picks the tool.
+
+Each example below was run against the hosted copy on December 31, 2026. The figures come from the copy of the site made that day and will change when the site does.
+
+### Journalist: a number you can defend
+
+> How has Black homeownership in Wisconsin changed, and how does Milwaukee County compare?
+
+You get 25.5% (2015-2019) to 27.3% (2020-2024), a rise of 1.8 points, and a plain statement of whether that is larger than the survey's margin of error (it is). Every figure comes with its margin, the period it covers and a link to the Census table.
+
+- Ask "can I trust that?" about any figure. The answer tells you when the site marks one "use with caution".
+- Quote the period with the number. These are five-year averages, not single years.
+
+### Business owner: who lends, who advises
+
+> Where can a Black business owner in Milwaukee get a loan?
+
+You get the programs the site lists: what each does, who can use it, what it costs, a link, and the date the site last checked it. For loans that is WWBIC, followed by two directories the site files under other headings that point to more lenders.
+
+- The list is not sorted by county. Read each description for the area it serves.
+- Confirm details with the program before you apply. The server says so on every answer.
+
+### Parent: how are the schools doing
+
+> How are Black third graders doing in Milwaukee County?
+
+You get the education page for the county: 17.8% of Black third graders read at grade level in 2025-26, next to 67.4% of White third graders, along with college and diploma figures, each with its source.
+
+- Try "Where can I get help with child care?" or any everyday need. The answer lists programs from the site's directory.
+
+### Grant writer: the size of a gap
+
+> What would it take to close the bachelor's degree gap between Black and White adults in Wisconsin?
+
+You get one headline: 38,621 more Black adults with a bachelor's degree would bring the Black rate (16.7%) level with the White rate (34.9%).
+
+- This is a count of people at today's rates. It shows scale. It is not a forecast and not a target date, and the answer says so.
+- Ask for other comparisons: the best county, Black adults nationwide, or everyone in Wisconsin.
+
+### County or agency analyst: ranking places fairly
+
+> Rank counties on Black child poverty and flag anything unreliable.
+
+You get the counties in order with rate, margin, the number of children behind each rate, and a reliability flag. Dane County is lowest at 21.9%; the state is 34.5%.
+
+- Only 9 of 72 counties are ranked on this measure. 62 have no published figure, and counties with fewer than 1,000 Black residents are left out of the ranking, with the reason shown.
+- When margins overlap, the order between two counties means little. Ask "which of these differences are real?"
+
+### Researcher: what sources exist
+
+> Which sources here have data on asthma among Black residents in Wisconsin?
+
+You get the matching sources (4 for asthma) from the 47 the site tracks and the 278 reports, dashboards and datasets it links to: publisher, what each one gives, how new its data is, and a link.
+
+- Ask "how fresh is the data?" to see, source by source, how new each one is and when it was copied.
+- Ask about clinical trials by condition or city. The list is a copy, so a study may have closed since.
+
+### Developer: build on the data
+
+In Claude Code:
+
+> Using bwdp, get the Black poverty rate and margin of error for all 72 Wisconsin counties, as JSON.
+
+Every answer comes twice: as text a person can read, and as structured data (JSON) with the same figures, each carrying its source, period and the date it was copied. Counties with no published figure say so and carry no number.
+
+- The server offers five ready-made prompts, which Claude Code shows as slash commands: `brief`, `explain`, `compare`, `next-steps` and `sources-for`.
+- It also offers read-only `bwdp://` resources for the catalog, the data's freshness, and each topic, place, measure and source.
+- `pnpm smoke https://bwdp.moodyco.dev` checks the hosted copy from your own machine.
+
+### What it will not do
+
+- **Predict.** Ask "What will poverty be in 2030?" and it declines, then gives the measured figures.
+- **Fill a gap.** Where the site publishes no figure for a place, the answer says "not published for this place".
+- **Speak for the publishers.** Figures are copied from the Black Wisconsin Data Project site, not fetched from the Census Bureau or other publishers. Each answer links the original table so you can check.
+
+One thing to watch: an assistant may add its own arithmetic, commentary or web search around the server's figures. If it matters, ask it to answer "using only the bwdp tools" and to say which parts did not come from them.
+
+Not built yet: charts and panels inside the assistant, and the server checking the publishers' own data itself.
+
 ## Tools
 
 | Tool | Title | What it does |
