@@ -127,3 +127,23 @@
   expect:
     headlineIncludes: "so no change can be shown"
     textIncludes: ["Not published for this place"]
+- id: gq-11
+  q: Which Wisconsin county has the lowest Black child poverty rate?
+  tool: compare_counties
+  args: { measure: "childpov" }
+  expect:
+    headlineIncludes: "the lowest reliable county figure is Dane County at 21.9%"
+    textOrder: ["| 1 | Dane County | 21.9%", "| 2 | Brown County | 24.5%"]
+    textIncludes: ["* Use with caution"]
+- id: gq-compare-withheld
+  q: Which counties have the highest Black homeownership rate?
+  tool: compare_counties
+  args: { measure: "own", limit: 72 }
+  expect:
+    textIncludes:
+      - "Showing 72 of 72 counties (11 ranked, 61 not ranked)."
+      - "| - | Adams County | Not published for this place |"
+      - "fewer than 1000 Black residents"
+    values:
+      - { measure: "own", place: "state", group: black, display: "27.3%" }
+      - { measure: "own", place: "001", group: black, display: "Not published for this place" }
