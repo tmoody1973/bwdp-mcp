@@ -1,0 +1,78 @@
+# Tells Coolify to build and release main, but only when the check passed on the exact commit at its tip.
+# Coolify's own deploy-on-push is off. Secrets COOLIFY_DEPLOY_URL and COOLIFY_TOKEN are set by the repo owner.
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+  LIVE: https://bwdp.moodyco.dev
+
+jobs:
+  deploy:
+    # A failed check, or a check that ran for a pull request, deploys nothing.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Decide which commit may go live
+        id: gate
+        env:
+          TESTED: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          TIP=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          echo "tip=$TIP" >> "$GITHUB_OUTPUT"
+          if [ -n "$TESTED" ] && [ "$TESTED" != "$TIP" ]; then
+            echo "::notice::main has moved on from $TESTED; the newer commit's own check will deploy it."
+            echo "go=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Coolify builds whatever is at the tip, so the tip itself must have a passing check. Hand runs too.
+          PASSED=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$TIP&event=push&status=success" --jq .total_count)
+          if [ "$PASSED" -lt 1 ]; then
+            echo "::error::The check has not passed on $TIP, the commit at the tip of main. Not deploying."
+            exit 1
+          fi
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+
+      - name: Ask Coolify to deploy
+        if: steps.gate.outputs.go == 'yes'
+        env:
+          COOLIFY_DEPLOY_URL: ${{ secrets.COOLIFY_DEPLOY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          curl --fail --silent --show-error --output /dev/null --max-time 60 \
+            --request POST "$COOLIFY_DEPLOY_URL" --header "Authorization: Bearer $COOLIFY_TOKEN"
+
+      - name: Confirm the live server is running the tested commit
+        if: steps.gate.outputs.go == 'yes'
+        env:
+          TIP: ${{ steps.gate.outputs.tip }}
+        run: |
+          WANT=${TIP:0:7}
+          for _ in $(seq 1 60); do
+            LIVE_COMMIT=$(curl --silent --max-time 10 "$LIVE/healthz" | jq -r '.commit // empty' || true)
+            if [ "$LIVE_COMMIT" = "$WANT" ]; then
+              echo "Live server is running $WANT."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::After 10 minutes the live server reports '$LIVE_COMMIT', not the tested commit $WANT."
+          exit 1
