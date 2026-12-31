@@ -90,6 +90,24 @@ test("picks the row whose topics include the area", () => {
   expect(makeResolver(fixture)({ src: "Census Bureau, table B17010B", u: "https://x.example", area: "families" })).toBe("acs-families");
 });
 
+test.each([
+  ["Census Bureau, table C24010B", "jobs", "acs-more"],
+  ["Census Bureau, table B18101B", "health", "acs-more"],
+  ["Census Bureau, table C24010B", "families", "acs-families"],
+  ["Census Bureau, table B19301B", "money", "acs-core"],
+])("table code %s in %s goes to the source that lists it", (src, area, id) => {
+  expect(makeResolver(fixture)({ src, u: "https://x.example", area })).toBe(id);
+});
+
+test("fails when the site sheet is reordered", () => {
+  const [first, second, third, ...rest] = fixture.sources;
+  // Row numbers are sheet positions, so they stay put when the content moves.
+  const sources = [{ ...third!, row: first!.row }, second!, { ...first!, row: third!.row }, ...rest];
+  expect(() => buildSources({ ...fixture, sources }, COPIED)).toThrow(
+    `row 2: expected "${first!.source}", found "${third!.source}"`,
+  );
+});
+
 // The aliases never fire on today's data for HMDA/HIV/STI (the link rule wins first).
 test.each([
   ["Federal home loan data (HMDA)", "money", "hmda"],
@@ -107,7 +125,7 @@ test("published rows per rule", () => {
     const { rule } = resolve.explain(r);
     counts[rule] = (counts[rule] ?? 0) + 1;
   }
-  expect(counts).toEqual({ 1: 277, 2: 8, 3: 172, 4: 44 });
+  expect(counts).toEqual({ 1: 277, 2: 8, 3: 103, 4: 69, 5: 44 });
 });
 
 test("published rows per tracked source", () => {
@@ -118,7 +136,7 @@ test("published rows per tracked source", () => {
     counts[id] = (counts[id] ?? 0) + 1;
   }
   expect(counts).toEqual({
-    "acs-core": 143, "county-health-rankings": 128, "dpi-wisedash": 84, "census-business-nesd": 45,
+    "acs-core": 69, "acs-more": 74, "county-health-rankings": 128, "dpi-wisedash": 84, "census-business-nesd": 45,
     "acs-families": 29, "cdc-heart-disease": 16, "hmda-loans": 11, "cdc-brfss": 7, "census-qwi": 5,
     "wi-dhs-hiv-sti": 5, naep: 4, "pums-childcare": 3, "wi-dhs-birth-tables": 3, "clinicaltrials-gov": 2,
     "hud-homeless-count-2025": 2, "wi-dhs-state-health-assessment": 2, "wi-doc": 2, "acf-child-care": 1,

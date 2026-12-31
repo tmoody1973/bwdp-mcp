@@ -17,6 +17,10 @@ const ALIASES: ReadonlyArray<readonly [RegExp, readonly string[]]> = [
   [/^Wisconsin Department of Health Services, (HIV|STI) report$/, ["wi-dhs-hiv-sti"]],
 ];
 
+/** A census table code such as B18101B: a letter, digits, optional trailing letters. */
+const TABLE_CODE = /\b[A-Z]\d+[A-Z]*\b/g;
+const SRC_TABLE = /\btable ([A-Z]\d+[A-Z]*)\b/;
+
 const topicsOf = (s: SiteSource): string[] => s.sections.split(",").map((t) => t.trim());
 
 /** Pairs each site row with its registry entry; throws if the two no longer line up. */
@@ -28,6 +32,9 @@ function pairRows(d: SiteData): { site: SiteSource; entry: Readonly<TrackedSourc
     const site = d.sources[i]!;
     if (entry.n !== site.row - 1) {
       throw new Error(`Source "${entry.id}" expects site row ${entry.n + 1}, found row ${site.row}`);
+    }
+    if (entry.name !== site.source) {
+      throw new Error(`Source "${entry.id}" at site row ${site.row}: expected "${entry.name}", found "${site.source}"`);
     }
     return { site, entry };
   });
@@ -94,6 +101,7 @@ export function makeResolver(d: SiteData) {
     name: site.source,
     urls: [site.link, site["data link"]],
     topics: topicsOf(site),
+    tables: Array.from(entry.connector.match(TABLE_CODE) ?? []) as string[],
   }));
   type Candidate = (typeof rows)[number];
 
@@ -101,6 +109,11 @@ export function makeResolver(d: SiteData) {
   const rules: ((row: Row) => Candidate[])[] = [
     ({ u }) => rows.filter((s) => s.urls.includes(u)),
     ({ src }) => rows.filter((s) => s.name === src),
+    // Before the aliases: the source whose connector lists the table named in src.
+    ({ src }) => {
+      const code = SRC_TABLE.exec(src)?.[1];
+      return code ? rows.filter((s) => s.tables.includes(code)) : [];
+    },
     ({ src }) => {
       const ids = ALIASES.find(([pattern]) => pattern.test(src))?.[1] ?? [];
       return rows.filter((s) => ids.includes(s.id));
@@ -109,7 +122,7 @@ export function makeResolver(d: SiteData) {
     ({ src }) => rows.filter((s) => src !== "" && (s.name.startsWith(src) || src.startsWith(s.name))),
   ];
 
-  /** The tracked id and the rule (1 to 4) that found it. */
+  /** The tracked id and the rule (1 to 5) that found it. */
   function explain(row: Row): { id: string; rule: number } {
     for (const [i, rule] of rules.entries()) {
       const found = rule(row);
