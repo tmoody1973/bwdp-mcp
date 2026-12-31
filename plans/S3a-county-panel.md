@@ -41,7 +41,7 @@ Each is pinned by a test in the task that owns the code (Tasks 3 and 4).
 
 ### Task 1: Prove the library fits (spike, then keep what holds)
 
-**Files:** Modify `package.json`, `pnpm-lock.yaml`. Create `docs/research/ext-apps-notes.md`.
+**Files:** Modify `package.json`, `pnpm-lock.yaml`.
 
 - [ ] **Step 1:** `pnpm add @modelcontextprotocol/ext-apps` and, as dev dependencies, `vite`, `vite-plugin-singlefile`, `@playwright/test`. Pin exact versions as the repo does.
 - [ ] **Step 2:** Check what `ext-apps` 2.x depends on. If it pulls in a 1.x `@modelcontextprotocol/sdk`, or its `registerAppTool` / `registerAppResource` do not accept the `McpServer` from `@modelcontextprotocol/server` 2.6.0, STOP and report with the evidence. Do not work around it.
@@ -107,10 +107,46 @@ Full screen: the full table (rank, county, figure, margin, base, flag), a sort t
 
 ---
 
+## Changes after independent review (2026-12-31)
+
+An independent reviewer read this plan against the spec and the code. Each point was checked against the code and is binding on the task named. Where a point conflicts with the task text above, this section wins.
+
+**Task 1 (library)**
+- `ext-apps` 2.2.0 peers on `@modelcontextprotocol/server`, `core` and `client` `^2.0.0` and `zod` `^4.2.0` (registry, checked). Add `@modelcontextprotocol/core` and move `client` to dependencies only if the server build needs it at run time; otherwise leave it a dev dependency.
+- No notes file. Record the installed versions and the signatures actually used in the pull request text.
+
+**Task 2 (build and serve)**
+- `.dockerignore` is an allowlist and the Dockerfile copies named files: add `vite.config.ts` to both. `dist` is already copied whole; no extra copy line.
+- `tsconfig.build.json` includes all of `src`: exclude `src/views` from that build so `tsc` and Vite do not both write to `dist/views`. View code is type-checked by `tsc --noEmit` with DOM types, through its own tsconfig if needed.
+- `createServer` is a factory called per connection (`http.ts:165`, `main.ts:24`). Read the view HTML once in `main.ts` at start-up and pass it in: `createServer(ds, { views, publicServerUrl })`. A missing file fails start-up there, naming `pnpm build:views`.
+- Tests never read `dist`: they pass stub HTML. `pnpm dev` and `pnpm start` build the views first. In `ci.yml`, build views before `pnpm check` so the size test has a file.
+- `view: "county-compare"` goes on `compare_counties` in THIS task, since this task's test needs it.
+- Register a tool that names a view with `registerAppTool` (`.claude/rules/server.md`, spec 9.1), others with `server.registerTool` as now.
+- Existing tests that pin "no `_meta.ui`" and "exactly three resources" (`tests/contract.test.ts`, `tests/server/prompts-resources.test.ts`) are updated deliberately in this task; list each changed assertion in the report.
+- The golden runner calls `tool.run` and bypasses `createServer`, so it proves nothing here. The "unchanged" test compares, for every tool, the `tools/call` result through a real server (text and `structuredContent`) with `tool.run`. Text is frozen. `structuredContent` may gain fields only through Task 4 Step 1.
+- URI rule: bump `-v1` to `-v2` on any change that removes or renames a field the view reads. The view tolerates fields it does not know and fields that are missing.
+
+**Task 3 (runtime)**
+- `ViewCtx` gains `callTool(args: Record<string, unknown>): Promise<Envelope>` (calls the view's own server tool) and capability flags: `canOpen`, `canSay`. Buttons whose capability is absent are not drawn.
+- Read the host context once after `connect()` as well as on change. Pad the root with `safeAreaInsets`. Focus rings use `--color-ring-primary`.
+- If no tool result arrives within 20 seconds, or the call is cancelled, the skeleton is replaced by a plain message. Tested.
+- `el` takes an allowlist of props (`class`, `text`, `title`, `role`, `aria-*`, `type`, `disabled`, `data-*`) and an `on` map of listeners given as functions. No `innerHTML`, no string event handlers, no `href`. `open(url)` refuses anything that is not `https:`. Tested.
+- ESLint, for `src/views/**`: ban `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`. Extend `tests/lint-fetch-ban.test.ts` the way it tests the existing ban.
+
+**Task 4 (the view)**
+- What the Envelope holds today: the statewide figure is the `values[]` entry whose `placeId` is `state` (absent for some measures); the left-out counts are in `tables[0].rows`; caution is `rankings[].reliability`. Confirm the checked line and per-row source in Step 1 and add fields only if missing.
+- `base` is the measure's denominator, not the count of Black residents (Dodge is ranked with base 176). The view never filters or re-ranks rows it holds. "See all 72", sort, "only reliable" and the minimum-residents toggle each re-call the tool with the original `query` plus the changed argument, and draw what comes back. On failure or a rate limit the current rows stay and a line says so. Tested.
+- Child poverty is the easy case. Tests also cover, from the real data: a measure that ranks no county; one with no statewide value (no dashed mark, no "statewide" in the lead); ranked rows with no margin; fewer than five rows returned; a measure whose rows have different sources (the source is shown per row, not once in the footer).
+- Add the spec's second chat action, "Find help for this need", in full screen. Inline keeps at most two buttons.
+- The full table is a real `<table>` with header cells. Contrast meets WCAG AA in both themes, asserted in Task 5.
+
+**Task 5 (host frame)**
+- Also assert AA contrast and visible focus on the buttons.
+
 ## Decisions for Tarik
 
 1. **No UI framework in the views** (recommended). Plain TypeScript builds the panel. Smaller file, one less thing to keep current. Cost: the full-screen table's sort and toggles are written by hand. If the later panels get fiddly, a small framework can come in then.
-2. **The spec's site serif (Libre Baskerville) for the title** needs the font file embedded in the panel (about 30 KB). Recommended for this first slice: use the host's own heading font and decide on the serif once you have seen the real frame.
+2. **Title typeface.** The spec reserves the site's serif for two other panels, so this panel uses the host's own heading font. The mock's serif title will look plainer.
 3. **App tools `set_place` and `set_measure`** (letting Claude change an open panel) wait for the next slice. They need a second panel to be worth it.
 
 ## Not in this plan
