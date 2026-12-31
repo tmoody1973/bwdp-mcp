@@ -12,9 +12,9 @@ docs/TECH_SPEC.md for contracts. Plan first in plan mode, then build each issue 
 - Build views: pnpm build:views
 - Source audit (must pass): pnpm audit:sources
 - MCP Inspector: npx @modelcontextprotocol/inspector
-- Deploy (auto on push to main): .github/workflows/deploy.yml -> /opt/bwdp-mcp/deploy.sh on Hetzner
-- Rollback: IMAGE_TAG=<previous-sha> ./deploy.sh (on the VPS)
-- Infra runbook: infra/hetzner/SERVER_SETUP.md
+- Deploy: push to main; .github/workflows/deploy.yml runs check + audit:sources, then triggers the Coolify deploy (https://bwdp.moodyco.dev/mcp)
+- Rollback: redeploy the previous build in Coolify
+- Design decisions: docs/DESIGN_NOTES.md (wins over PRD and spec where they differ); infra/ is unused reference
 
 ## Hard rules
 - Never estimate, extrapolate, or forecast. Numbers come only from data/bwdp.json or live connectors.
@@ -26,7 +26,7 @@ docs/TECH_SPEC.md for contracts. Plan first in plan mode, then build each issue 
 - Views never use innerHTML for source-derived text.
 
 ## Non-obvious decisions
-- SDK line: @modelcontextprotocol/sdk 1.x + @modelcontextprotocol/ext-apps 1.7.x (see package.json). Do not mix 2.x packages.
+- SDK line: @modelcontextprotocol/server, /node, /express 2.x + @modelcontextprotocol/ext-apps 2.x (see package.json). Do not mix 1.x packages.
 - Reliability `q` is published by the site; do not recompute without a Linear-approved issue.
 - Small-county rule: "best county" needs black >= 1000 and q != "low".
 - Significance: |now - prior| > hypot(m_now, m_prior).

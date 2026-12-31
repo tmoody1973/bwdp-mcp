@@ -1,6 +1,6 @@
 # Design notes: bwdp-mcp
 
-Date: 2026-12-31. Status: awaiting Tarik's approval.
+Date: 2026-12-31. Status: approved by Tarik on 2026-12-31.
 
 These notes settle the open points in `docs/PRD.md` and `docs/TECH_SPEC.md`. Where
 they disagree with those documents, these notes win until the PRD and spec are

@@ -1,7 +1,7 @@
 # PRD: Black Wisconsin Data MCP Server with MCP Apps
 
 **Product:** `bwdp-mcp` — an MCP server that brings every number and every source from [data.fieldsinstitute.org](https://data.fieldsinstitute.org/) into Claude, ChatGPT, VS Code, and other MCP hosts, with interactive views and plain-text answers.
-**Owner:** Tarik Moody / The Fields Institute for Equity, Literacy, and Economic Power
+**Owner:** Tarik Moody (unofficial experiment; data from the Black Wisconsin Data Project of The Fields Institute for Equity, Literacy, and Economic Power)
 **Version:** 0.1 (draft for build)
 **Date:** December 31, 2026
 **Companion document:** [TECH_SPEC.md](TECH_SPEC.md)
@@ -9,6 +9,8 @@
 ---
 
 ## 1. Summary
+
+This is an unofficial experiment for Jason Fields: it shows what becomes possible when the project's data can be asked questions by an AI assistant. The Fields Institute has not adopted or commissioned it. The server states: "Unofficial experiment by Tarik Moody. Data from the Black Wisconsin Data Project. Not operated by the Fields Institute."
 
 The Black Wisconsin Data Project already publishes a strong single-page site. It has 21 topics, 72 counties plus statewide figures, 91 measures (10 American Community Survey and home-loan measures available for every county, plus 81 measures from published agency data), 47 tracked sources, a 278-entry source library, 36 programs people can use today, and 890 recruiting clinical trials at Wisconsin sites.
 
@@ -25,6 +27,8 @@ The MCP server also makes **every data source** behind the site reachable. That 
 **The 47 sources and 278 library entries are hard to use.** Most are PDFs, Excel files, and dashboards published by different agencies on different schedules. Someone building a report, a grant application, or a dashboard has no single place to search them, check how current they are, or find out whether they report race at all.
 
 ## 3. Goals and non-goals
+
+This is an unofficial experiment for Jason Fields, not an official Fields Institute service (see §1). Passing as one is a failure even if the server runs.
 
 | Goal | Measure of success |
 |---|---|
@@ -43,7 +47,7 @@ The MCP server also makes **every data source** behind the site reachable. That 
 |---|---|---|---|
 | **Resident or family member** | Understand their own community and find help | "What help is there with childcare costs in Milwaukee County?" | `find_help`, `get_measure`, `get_topic_brief` |
 | **Parent or caregiver** | Check how Black children and babies are doing, and find programs | "How are third graders in Milwaukee County doing on reading?" | `get_topic_brief`, `find_help`, `compare_counties` |
-| **Black entrepreneur or business owner** | Find capital, contracts, and networks, and see the business climate | "Who gives small business loans to Black-owned businesses in Wisconsin?" | `find_business_support`, `query_source` (NESD business data), `search_sources` |
+| **Black entrepreneur or business owner** | Find capital, contracts, and networks, and see the business climate | "Who gives small business loans to Black-owned businesses in Wisconsin?" | `find_business_support`, `get_source` (NESD business data), `search_sources` |
 | **Journalist, communicator, or content creator** | Get a defensible number fast, with a source link and a chart | "Give me a chart of Black homeownership by county and a quote-ready stat." | `get_measure`, `compare_counties`, `explain_change`, `get_source` |
 | **Community organization or grant writer** | Make the case with scale ("what would it take") and cite sources | "How many more Black adults in Wisconsin would need a bachelor's degree to match white residents?" | `calculate_gap`, `get_measure`, `search_sources` |
 | **Policymaker, county official, or agency staffer** | Compare counties and flag data that is unreliable | "Rank Wisconsin counties on child poverty, flagging estimates that are unreliable." | `compare_counties`, `get_data_status`, `get_topic_brief` |
@@ -147,7 +151,7 @@ Each case study shows the prompt a user types, the tools the host calls, and wha
 
 > "Show me how Black homeownership compares by county in Wisconsin, and tell me if it's improving."
 
-The model calls `get_measure` with `measure: "own"`, `places: ["state", "079"]`, and then `compare_counties` with `measure: "own"`, `sort: "desc"`, `minBlack: 1000`. The `brief` view opens inline. It shows four tiles: 27.3% statewide, 27.9% in Milwaukee County, 72.7% for white residents, and a +1.8-point change since 2015–2019. The county-compare view can expand to full screen.
+The model calls `get_measure` with `measures: ["own"]`, `places: ["state", "079"]`, and then `compare_counties` with `measure: "own"`, `sort: "desc"`, `minBlack: 1000`. The `brief` view opens inline. It shows four tiles: 27.3% statewide, 27.9% in Milwaukee County, 72.7% for white residents, and a +1.8-point change since 2015–2019. The county-compare view can expand to full screen.
 
 A follow-up calls `explain_change` for the state. The change is +1.8 points, and the difference is larger than the combined margins of error (1.21 points), so it is flagged as a real change. The model writes: "Black homeownership in Wisconsin rose from 25.5% in 2015–2019 to 27.3% in 2020–2024. That is a real increase, but the gap with white residents (72.7%) is 45 points." The source line reads: "Census Bureau, American Community Survey, table B25003B", with a link to the Census table for the state.
 
@@ -159,7 +163,7 @@ A follow-up calls `explain_change` for the state. The change is +1.8 points, and
 
 The model calls `find_business_support` with `need: "loans"`. The `find-help` view returns WWBIC (small business loans including startups, plus coaching; loans repaid with interest) and the Wisconsin Supplier Diversity Program and Wisconsin Procurement Institute for contracts. It shows the date each entry was checked. The model adds a caution line: "Rules vary. Ask before you apply."
 
-A follow-up calls `query_source` on the Census business owner statistics (NESD) for Black-owned businesses in Wisconsin, and `get_measure` for home-loan denial. Denial went from 28.5% in 2020 to 36.8% in 2025. Both figures are shown with the HMDA source link.
+A follow-up reads the business data that `find_business_support` returns, calls `get_source` on the Census business owner statistics (NESD, a bulk source, so not queried live), and calls `get_measure` for home-loan denial. Denial went from 28.5% in 2020 to 36.8% in 2025. Both figures are shown with the HMDA source link.
 
 ### Case 3: Parent checks third-grade reading
 
@@ -175,7 +179,7 @@ The model calls `get_topic_brief` with `topic: "education"`, `place: "079"`. The
 
 > "What would it take to close the bachelor's degree gap between Black and white adults in Wisconsin?"
 
-The model calls `calculate_gap` with `measure: "bachelors"`, `place: "state"`, `target: "white"`. The `gap-calculator` view shows one headline number: **38,621** more Black adults aged 25 and over would need a bachelor's degree for the Black rate (16.7%) to match the white rate (34.9%). The full view adds other targets: the best county, the U.S. Black rate (25.5%), and everyone statewide. The method note appears with the number: "This shows scale. It is not a forecast."
+The model calls `calculate_gap` with `measure: "bachelors"`, `place: "state"`, `targets: ["white"]`. The `gap-calculator` view shows one headline number: **38,621** more Black adults aged 25 and over would need a bachelor's degree for the Black rate (16.7%) to match the white rate (34.9%). The full view adds other targets: the best county, the U.S. Black rate (25.4%) (site value; confirm unrounded), and everyone statewide. The method note appears with the number: "This shows scale. It is not a forecast."
 
 ### Case 5: Policymaker ranks counties on child poverty
 
@@ -183,7 +187,7 @@ The model calls `calculate_gap` with `measure: "bachelors"`, `place: "state"`, `
 
 > "Rank counties on Black child poverty and flag anything unreliable."
 
-The model calls `compare_counties` with `measure: "childpov"`, `sort: "asc"` (lower is better), `minBlack: 1000`, `flagUnreliable: true`. The view shows Dane County at the top (22.0%) and Milwaukee County at 37.3%. Estimates with a small base get an asterisk and a "Use with caution" tooltip. Statewide the figure is 34.5%, down from 41.0% five years earlier. The model adds the caveat from the tool: "Counties with fewer than 1,000 Black residents are not ranked."
+The model calls `compare_counties` with `measure: "childpov"`, `sort: "asc"` (lower is better), `minBlack: 1000`, `flagUnreliable: true`. The view shows Dane County at the top (21.9%) and Milwaukee County at 37.3%. Estimates with a small base get an asterisk and a "Use with caution" tooltip. Statewide the figure is 34.5%, down from 41.0% five years earlier. The model adds the caveat from the tool: "Counties with fewer than 1,000 Black residents are not ranked."
 
 ### Case 6: Researcher searches sources and runs a live query
 
@@ -243,17 +247,18 @@ The dataset describes a community. Errors and misreadings affect real people. Th
 
 ## 12. Release plan
 
-| Phase | Scope | Exit criteria |
+| Stage | Scope | Exit criteria |
 |---|---|---|
-| **P0: Data parity** | Extract and normalize the site's data; zod schemas; parity test against the site | Every value in the site's data matches normalized output |
-| **P1: Core server** | Tools 1–11, text outputs, stdio and HTTP; prompts and resources | Works in Claude Code and MCP Inspector |
-| **P2: Source coverage** | Source registry with all 47 + 278; bulk ingest connectors; live connectors for 9 APIs; `query_source`, `get_data_status` | Coverage audit passes; live queries return real data |
-| **P3: Views** | 5 MCP App views; inline and full-screen modes; app tools | Renders in Claude Desktop, claude.ai custom connector, and the basic host |
-| **P4: Launch** | Deploy to the Fields Institute's Hetzner VPS (Docker Compose + Caddy, automatic HTTPS, push-to-deploy); golden-question eval suite; docs | `https://<domain>/mcp` live, rollback tested, metrics from §11 measured |
+| **S0: Data copy** | `scripts/extract-site-data.ts`, zod schemas, `data/bwdp.json`, `data/sources.json` (47 + 278), `data/build.json`, parity test | Every non-cite-only value in the committed extract equals the normalized output; `pnpm check` and `pnpm audit:sources` pass |
+| **S1: Core server** | Tools 1–11, 13 and 14 from the site's data; text and Envelope output; stdio and HTTP; prompts; resources; `/healthz`; rate limit; golden questions | The five demo questions pass as tests; Case 7 text check passes; works in Claude Code and MCP Inspector |
+| **S2: Live** | CI workflow, Coolify app, domain, nightly site-changed check | `/healthz` green from outside; a claude.ai custom connector runs the five demo moments; rollback tried once. **Demo-ready from here** |
+| **S3: Views** | All 5 views, inline and full screen, app tools, light and dark | Each renders in the basic host at 360 px and 1280 px with no console or CSP errors, and in claude.ai |
+| **S4: Sources** | Connector interface, live allowlist, `query_source`; 9 live then 21 bulk connectors, one issue each; manual-source review records; ingest workflows | Each connector has recorded fixtures and either reproduces the site's figure or has a written mismatch report; `get_data_status` covers all 47 |
+| **S5: Dashboard** | Separate repo: OpenUI dashboard app connected to this server | Planned in its own design round after S2 |
 
 ## 13. Open questions
 
 1. Should the server be listed in the Anthropic connector directory (needs a privacy policy and listing review) or stay a custom connector at first?
-2. Who at the Fields Institute signs off on updated numbers when a new ACS release lands? The bulk ingest will detect the new release and open a Linear issue, but a person must approve it.
-3. Do we want API keys for the free-key sources (FRED, College Scorecard, Data Commons, FBI Crime Data Explorer) in P2 or P3? They add live access to 8 library sources but need a secret store.
+2. Who at the Fields Institute signs off on updated numbers when a new ACS release lands? The bulk ingest will detect the new release and open a Linear issue, but a person must approve it. **Closed:** Tarik alone approves data updates, including new Census releases.
+3. Do we want API keys for the free-key sources (FRED, College Scorecard, Data Commons, FBI Crime Data Explorer) in P2 or P3? They add live access to 8 library sources but need a secret store. **Closed:** free-key APIs come last (in S4) and stay switched off until Tarik supplies keys.
 4. Should the business case use the site's own curated records only, or also live FDIC BankFind and WisConomy queries? These are library sources but not tracked sources.

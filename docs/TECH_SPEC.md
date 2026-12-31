@@ -19,7 +19,7 @@ The codebase also contains the ingest pipeline that keeps the data current: a se
 | Decision | Choice | Why |
 |---|---|---|
 | UI standard | MCP Apps (`_meta.ui.resourceUri`, MIME `text/html;profile=mcp-app`) | It is the official, vendor-neutral extension. Claude, ChatGPT, VS Code, and Goose support it. The older OpenAI Apps SDK names are aliases now. |
-| SDK | Pin `@modelcontextprotocol/sdk` 1.x with `@modelcontextprotocol/ext-apps` 1.7.x (or the 2.x line for both, consistently) | Claude's MCP Apps docs pair ext-apps 1.x with SDK 1.x. Mixing 1.x and 2.x packages causes subtle capability bugs. Pick one line and record it in `CLAUDE.md`. |
+| SDK | Pin the 2.x split packages (`@modelcontextprotocol/server`, `/node`, `/express`) with `@modelcontextprotocol/ext-apps` 2.x | Mixing 1.x and 2.x packages causes subtle capability bugs. Do not mix 1.x packages in; record the line in `CLAUDE.md`. |
 | Server language | TypeScript, Node 22 | Same SDK as the official examples; the site's data is already JavaScript; types catch schema drift. |
 | Data storage | Normalized JSON snapshot (`data/bwdp.json`, `data/sources.json`) plus a live connector layer | Data fits in memory (< 2 MB). No database to run. Live queries only for sources with stable APIs. |
 | Transports | Streamable HTTP at `/mcp` (stateless) + stdio (`--stdio`) | Claude Desktop local testing uses stdio; claude.ai and ChatGPT need remote HTTPS. |
@@ -33,15 +33,27 @@ The codebase also contains the ingest pipeline that keeps the data current: a se
 |---|---|---|
 | Runtime | Node.js | 22 LTS |
 | Language | TypeScript | 5.7+, `strict: true` |
-| MCP SDK | `@modelcontextprotocol/sdk` **or** `@modelcontextprotocol/server` (2.x) | One line only; pin exact |
-| MCP Apps | `@modelcontextprotocol/ext-apps` | ≥ 1.7.0 (needed for `app.registerTool`); pin exact |
+| MCP SDK | `@modelcontextprotocol/server`, `@modelcontextprotocol/node`, `@modelcontextprotocol/express` | 2.x; pin exact |
+| MCP Apps | `@modelcontextprotocol/ext-apps` | 2.x; pin exact |
 | Schemas | `zod` | ≥ 4.2 (ext-apps 2.x requires Standard JSON Schema output) |
-| HTTP | `express` + `cors` (via SDK's `createMcpExpressApp`) | latest |
+| HTTP | `express` + `cors` (via `createMcpExpressApp` from `@modelcontextprotocol/express`) | latest |
 | Views | `react`, `react-dom`, Vite, `vite-plugin-singlefile` | latest stable |
 | Tests | `vitest`, `@playwright/test`, `tsx` | latest |
 | Lint/format | `eslint`, `prettier` | latest |
 | Ingest | `tsx` scripts, GitHub Actions, `xlsx`, `csv-parse`, `pdf-parse` (manual review only) | pinned |
-| Hosting | Docker image on Fly.io, Render, or Cloud Run (any Node host) | — |
+| Hosting | Docker image run by Coolify on the existing Hetzner box (§14) | — |
+
+Do not mix 1.x packages (`@modelcontextprotocol/sdk`) with the 2.x line. Verify exact versions and APIs with Context7 before coding.
+
+| Symbol | 2.x import |
+|---|---|
+| `McpServer` | `@modelcontextprotocol/server` |
+| `StdioServerTransport` | `@modelcontextprotocol/server/stdio` |
+| `NodeStreamableHTTPServerTransport` (was `StreamableHTTPServerTransport`) | `@modelcontextprotocol/node` |
+| `createMcpExpressApp` | `@modelcontextprotocol/express` |
+| `registerAppTool`, `registerAppResource`, `RESOURCE_MIME_TYPE` | `@modelcontextprotocol/ext-apps/server` (2.x) |
+
+Tool `inputSchema` is a `z.object({...})`, not a raw shape. `_meta.ui.csp` and `_meta.ui.domain` go on the `contents[]` item returned by the resource read callback, not in the `registerAppResource` config.
 
 ## 3. Repository layout
 
@@ -133,12 +145,9 @@ bwdp-mcp/
 │   ├── contract.test.ts          # tools/list snapshot
 │   ├── golden-questions.yaml     # 40 Q/A pairs
 │   └── e2e/views.spec.ts         # Playwright against basic-host
-├── Dockerfile                    # from handoff infra/
-├── deploy/
-│   ├── docker-compose.yml        # mcp + caddy (mirror of /opt/bwdp-mcp on the VPS)
-│   └── Caddyfile
+├── Dockerfile                    # built by Coolify from the public repo
 ├── .github/workflows/
-│   ├── deploy.yml                # test -> GHCR build -> SSH deploy to Hetzner
+│   ├── deploy.yml                # pnpm check + audit:sources -> trigger Coolify deploy
 │   └── ingest-live.yml           # nightly data refresh -> PR -> Linear on failure
 ├── package.json                  # "check": "tsc --noEmit && eslint . && vitest run"
 └── vite.config.ts                # INPUT=<view html> vite-plugin-singlefile
@@ -257,7 +266,7 @@ The site's compact shape (`b`, `pb`, `all`, `h`, `a`, `w`, `us`, `q`, `m`, `n`) 
 | **Manual** | PDFs and web pages with no machine-readable feed. Parsed by a person (with AI assistance) and entered with a review checklist | `lastReviewed` and reviewer initials in the registry | `get_measure` (value), `get_source` (provenance) |
 | **Registry** | Library entries we link to but do not ingest | `accessed` date from the library | `search_library`, `get_source` |
 
-Bulk ingest never overwrites curated values until the parity check passes. The job writes to `data/candidate/`, the parity test compares it with the site's current snapshot, and a PR opens for review.
+**The site's value wins.** The site's value is what gets served. When a connector's result differs, the difference goes to `data/candidate/` and a report for Tarik; nothing is replaced without his approval. The job writes to `data/candidate/`, the parity test compares it with the site's current snapshot, and a PR opens for review.
 
 ### 6.2 Connector interface
 
@@ -300,7 +309,9 @@ type NormalizedRecord = {
 | `clinicaltrials-gov-v2` | `https://clinicaltrials.gov/api/v2/studies` | `{ condition: "sickle cell", locationState: "WI", status: "RECRUITING" }` |
 | `census-2020-ddhca` | `https://api.census.gov/data/2020/dec/ddhca` | `{ group: "B18", geo: "county:*", in: "state:55" }` |
 | `dhs-epht-asthma` | `https://www.dhs.wisconsin.gov/epht/asthma-state.csv` | none (whole file, cached) |
-| `dcf-licensed-childcare` | `https://dcf.wisconsin.gov/files/ccdir/lic/excel/LCC%20Directory.xlsx` | `{ county: "MILWAUKEE" }` (parsed from bulk cache) |
+| `nces-naep` | `https://www.nationsreportcard.gov/ndecore/landing` | params defined when the connector is built |
+
+The DCF licensed directory is a bulk source (`dcf-licensed-childcare-xlsx`), not a live endpoint. All 9 live sources in §6.6 have an allowlist row above.
 
 `query_source` accepts `sourceId` plus a `params` object. The server validates `params` against the allowlist schema, rejects unknown sources with `isError: true` and a pointer to `get_source`, and returns at most 500 rows (with `truncated: true`).
 
@@ -314,10 +325,10 @@ Library entries are normalized into `LibraryEntry` records. Their access mode co
 
 | Site kind (count) | Access mode |
 |---|---|
-| API, no key (20), Public JSON API v2 (1) | `live` (queryable in P3 only if added to the allowlist; otherwise link-out) |
-| API, free key (8) | `bulk` (link-out until keys are provisioned; see PRD open question 3) |
+| API, no key (20), Public JSON API v2 (1) | `live` (queryable in S4 only if added to the allowlist; otherwise link-out) |
+| API, free key (8) | `bulk` (link-out until keys are provisioned; free-key APIs come last and stay off until Tarik supplies keys) |
 | Bulk download (32), Published export (23) | `bulk` (link-out; ingest only if they feed a measure) |
-| Dashboard and report kinds (remaining 195) | `registry` (link-out) |
+| Dashboard and report kinds (remaining 194) | `registry` (link-out) |
 
 The top publishers are DHS (37 entries), DCF (13), Census (12), DPI (7), and CDC (10). `search_library` filters on topic, kind, publisher, access mode, and free text over name and description.
 
@@ -381,6 +392,10 @@ Mode counts: 9 live, 21 bulk, 17 manual. The audit script (`pnpm audit:sources`)
 
 ```ts
 // src/main.ts (shape)
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node"; // used by statelessHandler
+import { createMcpExpressApp } from "@modelcontextprotocol/express";
+
 if (process.argv.includes("--stdio")) {
   await createServer(deps).connect(new StdioServerTransport());
 } else {
@@ -397,6 +412,8 @@ The HTTP transport is stateless (`sessionIdGenerator: undefined`). Every tool is
 ### 7.2 Server identity and instructions
 
 ```ts
+import { McpServer } from "@modelcontextprotocol/server";
+
 new McpServer({
   name: "bwdp",
   title: "Black Wisconsin Data",
@@ -410,6 +427,10 @@ Claude shows this icon in the side panel and full screen. It must be a `data:` U
 Server `instructions` (short, shown to the model):
 
 > Figures describe Black residents of Wisconsin unless stated. Always call `get_measure`, `compare_counties`, `calculate_gap`, or `get_topic_brief` for numbers. Never estimate, extrapolate, or forecast. Show the source link and data period for every number. Values marked `care` need "use with caution"; values marked `low` are unavailable. Start with `list_catalog` if you are unsure which measure or place id to use.
+
+**Unofficial experiment.** Until Jason Fields says otherwise, the README, the server `instructions`, and `list_catalog` all state:
+
+> Unofficial experiment by Tarik Moody. Data from the Black Wisconsin Data Project. Not operated by the Fields Institute.
 
 ### 7.3 Result envelope
 
@@ -443,7 +464,7 @@ type Envelope = {
 
 ### 7.4 Tool annotations
 
-All tools are annotated `{ readOnlyHint: true, openWorldHint: true, idempotentHint: true }`, except `query_source`, which is `{ readOnlyHint: true, openWorldHint: true, idempotentHint: false }` (results change as the source updates). Each tool has a `title` (for approval prompts) and a first description sentence that stands alone.
+All tools, including `query_source`, are annotated `{ readOnlyHint: true, openWorldHint: true, idempotentHint: true }`. Each tool has a `title` (for approval prompts) and a first description sentence that stands alone.
 
 ## 8. Tool specifications
 
@@ -506,6 +527,8 @@ Each view is registered once with the shared helpers, so the server emits metada
 
 ```ts
 // src/server/tools/getMeasure.ts (shape)
+import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+
 const UI = "ui://bwdp/brief-v1.html";          // version in the URI: bump on breaking view changes
 
 registerAppTool(server, "get_measure", {
@@ -514,8 +537,8 @@ registerAppTool(server, "get_measure", {
                "including prior-period, everyone, Hispanic, Asian, and White comparisons, margin of error, and source link. " +
                "Use for any question about how Black Wisconsin is doing on income, poverty, homeownership, insurance, " +
                "education, work, or broadband.",
-  inputSchema: GetMeasureInput,                // zod
-  annotations: { readOnlyHint: true, openWorldHint: true },
+  inputSchema: GetMeasureInput,                // z.object({...}), not a raw shape
+  annotations: { readOnlyHint: true, openWorldHint: true, idempotentHint: true },
   _meta: { ui: { resourceUri: UI } },
 }, async (args) => {
   const env = getMeasure(deps, args);
@@ -533,6 +556,8 @@ registerAppResource(server, "Black Wisconsin Data Brief", UI, { mimeType: RESOUR
 ```
 
 The version suffix (`brief-v1.html`) is the cache key. A breaking change to the view's data contract gets a new URI, and old tool metadata keeps working until the host refetches.
+
+**Tool-name freeze.** Tool names and argument names are frozen once the server is public. A change needs a new name, and the old one keeps working.
 
 ### 9.2 View runtime (shared)
 
@@ -597,7 +622,7 @@ Use only host tokens for structure: `var(--color-background-primary|secondary|te
 
 ### 9.5 `ui.domain` for Claude
 
-Remote custom connectors that set `_meta.ui.domain` must use Claude's format: the first 32 hex characters of `sha256(serverUrl)`, followed by `.claudemcpcontent.com`. The build computes this from `PUBLIC_SERVER_URL` and fails the build if the variable is unset in production.
+Remote custom connectors that set `_meta.ui.domain` must use Claude's format: the first 32 hex characters of `sha256(serverUrl)`, followed by `.claudemcpcontent.com`. The server reads `PUBLIC_SERVER_URL` from the environment at start-up and computes this from it. In production the server refuses to start if the variable is unset.
 
 ## 10. Prompts and resources
 
@@ -605,7 +630,7 @@ Remote custom connectors that set `_meta.ui.domain` must use Claude's format: th
 server.registerPrompt("brief", {
   title: "Data brief",
   description: "A sourced, printable data brief for a topic and place.",
-  argsSchema: { topic: z.string().describe("e.g. housing, education, jobs"), place: z.string().describe("county name, FIPS, or state") },
+  argsSchema: z.object({ topic: z.string().describe("e.g. housing, education, jobs"), place: z.string().describe("county name, FIPS, or state") }),
 }, ({ topic, place }) => ({
   messages: [{ role: "user", content: { type: "text", text:
     `Build a data brief on ${topic} for ${place} using bwdp tools only. Call get_topic_brief, then get_measure for each featured measure. ` +
@@ -641,7 +666,9 @@ Resource templates: `bwdp://catalog`, `bwdp://topics/{id}`, `bwdp://places/{fips
 
 **Rate limiting.** 60 requests per minute per IP on `/mcp`; 120 per hour on `query_source` calls per IP. Excess requests return a JSON-RPC error with `data: { retryAfter }`.
 
-**Licenses.** `cite-only` sources are never copied into the snapshot. The registry keeps a short description, a quote, and a link.
+**Licenses.** `cite-only` sources are never copied into the snapshot. The registry keeps a short description, a quote, and a link. The committed site extract, `tests/fixtures/site-D.json`, has the cite-only tables (`faith`, `lgbtq`) reduced the same way. `data/raw/` stays ignored.
+
+**Honest date labels.** Until a connector has fetched a source itself, `lastIngested` is the date the value was copied from the site, and text output says "copied from the site on <date>", never "verified" or "checked".
 
 **No user data.** Tools do not log prompts. Request logs record tool name, duration, and byte size only.
 
@@ -650,9 +677,9 @@ Resource templates: `bwdp://catalog`, `bwdp://topics/{id}`, `bwdp://places/{fips
 | Layer | Test | Pass criteria |
 |---|---|---|
 | Data | `pnpm audit:sources` | 47/47 tracked and 278/278 library present; every record complete; live sources in allowlist |
-| Data | `tests/parity.test.ts` | Every value in `bwdp.json` equals the value in the site's `const D` for the same build date; formatter outputs match (`pct`, `num`) |
+| Data | `tests/parity.test.ts` | Every non-cite-only value in the committed extract `tests/fixtures/site-D.json` (the site's `const D` for the same build date) equals the normalized output; formatter outputs match (`pct`, `num`) |
 | Logic | Unit tests for `change`, `gap`, `compare` | Golden cases: poverty significant (−4.0 pts, margin 1.44); unemployment not significant (−0.77 pts, margin 0.85); bachelor's gap 38,621; homeownership gap to white 60,900 |
-| Protocol | `tests/contract.test.ts` | `tools/list` snapshot: 14 tools, each with title, description, inputSchema, annotations, `_meta.ui.resourceUri` where applicable |
+| Protocol | `tests/contract.test.ts` | `tools/list` snapshot: 14 tools (13 until S4 adds `query_source`), each with title, description, inputSchema, annotations, `_meta.ui.resourceUri` where applicable |
 | Protocol | MCP Inspector | Resources/read returns `text/html;profile=mcp-app`; tool call returns structuredContent and text |
 | Views | Playwright against ext-apps `basic-host` | 5 views × 2 themes × 2 widths (360, 1280) render without console errors; screenshots stored |
 | Views | Claude Desktop | All 5 views render inline; `brief` and `county-compare` open full screen |
@@ -677,13 +704,13 @@ Golden-question example:
 
 **Image.** Multi-stage `Dockerfile` on `node:22-slim`: install with `--frozen-lockfile`, build server and views, prune dev dependencies, run as a non-root user with a built-in `HEALTHCHECK`. The image is under 200 MB.
 
-**Hosting: Hetzner Cloud VPS (Fields Institute).** One Ubuntu 24.04 server (`bwdp-mcp-prod`, CX23: 2 vCPU, 4 GB) runs two Docker Compose services: `mcp` (image `ghcr.io/<org>/bwdp-mcp:<sha>`, non-root, 512 MB cap, port 3001, internal only) and `caddy` (ports 80/443, automatic Let's Encrypt TLS, streaming-friendly reverse proxy to `mcp:3001`). Hetzner Cloud Firewall plus `ufw` allow only 22 (restricted), 80, and 443. The endpoint is `https://<domain>/mcp`.
+**Hosting.** The existing Hetzner box, managed by Coolify. The endpoint is `https://bwdp.moodyco.dev/mcp`; Coolify's proxy terminates HTTPS. Coolify builds the app from the public GitHub repo's `Dockerfile`.
 
-Deploys are push-to-`main`: `deploy.yml` runs `pnpm check` and `pnpm audit:sources`, builds and pushes the image to GHCR, SSHes in as `deploy`, and runs `/opt/bwdp-mcp/deploy.sh`, which pulls, restarts, and waits for `/healthz` (60 s), then verifies the public endpoint. Rollback is `IMAGE_TAG=<previous-sha> ./deploy.sh`. Weekly Hetzner backups are enabled; the app holds no state that is not in git or the image, so a rebuild from the runbook is the disaster-recovery path.
+**Deploys.** GitHub Actions runs `pnpm check` and `pnpm audit:sources`, and only on success triggers the Coolify deploy. Coolify's own "deploy on every push" stays off. Rollback is Coolify's redeploy of the previous build. The app holds no state that is not in git or the image.
 
-The full runbook (server creation, firewall, DNS, hardening, Docker, first deploy, secrets, operations, troubleshooting) is `infra/hetzner/SERVER_SETUP.md` in the handoff package. The infra files (`Dockerfile`, `docker-compose.yml`, `Caddyfile`, `deploy.sh`, `.github/workflows/*.yml`) are copied into the repo at the paths shown in §3.
+The files in `infra/` (Caddyfile, `docker-compose.yml`, `deploy.sh`, the deploy workflow, and the server runbook) remain as unused reference. They are not the deploy path.
 
-**Ingest.** GitHub Actions:
+**Ingest.** Connector ingest runs in GitHub Actions, not on the server:
 - `ingest-live.yml` — nightly: refresh caches for `dhs-epht-asthma` and `dcf-licensed-childcare`; verify HMDA and Socrata releases by checking the newest year in each response.
 - `ingest-files.yml` — monthly: run bulk connectors whose source changed (ETag or last-modified check); run manual-source staleness audit.
 - `acs-release.yml` — each December (ACS 5-year release): detect the new year directory, run the ACS connectors, write `data/candidate/`, run parity, open a PR, and create a Linear issue "ACS 2025 release: review and merge".
@@ -722,15 +749,16 @@ cat .mcp.json
 
 ### 15.2 Plan mode, phase by phase
 
-Each phase from PRD §12 gets its own session. Enter plan mode with Shift+Tab (or `claude --permission-mode plan`), and let Claude research and propose before it edits anything.
+Each stage from PRD §12 gets its own session. Enter plan mode with Shift+Tab (or `claude --permission-mode plan`), and let Claude research and propose before it edits anything.
 
-| Phase session | Plan-mode prompt | Plan output → Linear |
+| Stage session | Plan-mode prompt | Plan output → Linear |
 |---|---|---|
-| P0 Data parity | "Read docs/PRD.md and docs/TECH_SPEC.md. Write scripts/extract-site-data.ts to pull `const D` from data.fieldsinstitute.org and produce data/bwdp.json + data/sources.json in the schema from §4. Propose the plan only." | One Linear issue per script and per test |
-| P1 Core server | "Plan the 14 tools in §8 and the envelope in §7.3. List every file you will create." | Issues `BWDP-1xx`, one per tool |
-| P2 Sources | "Use the add-source-connector skill for each row in §6.6. Group by connector." | One issue per connector, one per live source |
-| P3 Views | "Use the create-mcp-app skill. Plan the 5 views in §9.3 against the shared runtime in §9.2." | One issue per view, one for visual QA |
-| P4 Launch | "Plan the Hetzner deploy (infra/hetzner/SERVER_SETUP.md), deploy.yml, tunnel test, and the golden-question suite." | One issue per item, plus a launch epic |
+| S0 Data copy | "Read docs/PRD.md and docs/TECH_SPEC.md. Write scripts/extract-site-data.ts to pull `const D` from data.fieldsinstitute.org and produce data/bwdp.json + data/sources.json in the schema from §4. Propose the plan only." | One Linear issue per script and per test |
+| S1 Core server | "Plan tools 1–11, 13 and 14 in §8 and the envelope in §7.3. List every file you will create." | Issues `BWDP-1xx`, one per tool |
+| S2 Live | "Plan the CI workflow, the Coolify app and domain, and the nightly site-changed check (§14). Look up current Coolify docs. Change nothing on the server without Tarik's yes." | One issue per item, plus a launch epic |
+| S3 Views | "Use the create-mcp-app skill. Plan the 5 views in §9.3 against the shared runtime in §9.2." | One issue per view, one for visual QA |
+| S4 Sources | "Use the add-source-connector skill for each row in §6.6. Group by connector. Include `query_source`." | One issue per connector, one per live source |
+| S5 Dashboard | Separate repo; planned in its own design round after S2. | — |
 
 After plan mode, **start a fresh session** and tell Claude: "Implement BWDP-12 from docs/TECH_SPEC.md. Run pnpm check when done and fix failures." A clean context with a written definition of done works better than one long session.
 
@@ -753,6 +781,8 @@ docs/TECH_SPEC.md for contracts. Plan first (plan mode), then build in a fresh s
 - Build views: pnpm build:views
 - Source audit (must pass): pnpm audit:sources
 - MCP Inspector: npx @modelcontextprotocol/inspector
+- Deploy: push to main; GitHub Actions runs check + audit:sources, then triggers the Coolify deploy
+- Rollback: redeploy the previous build in Coolify
 
 ## Hard rules
 - Never estimate, extrapolate, or forecast. Numbers come only from data/bwdp.json or live connectors.
@@ -764,7 +794,7 @@ docs/TECH_SPEC.md for contracts. Plan first (plan mode), then build in a fresh s
 - Views never use innerHTML for source-derived text.
 
 ## Non-obvious decisions
-- SDK line: @modelcontextprotocol/sdk 1.x + ext-apps 1.7.x (see package.json). Do not mix 2.x packages.
+- SDK line: @modelcontextprotocol/server, /node, /express 2.x + ext-apps 2.x (see package.json). Do not mix 1.x packages.
 - Reliability `q` is published by the site; do not recompute without a Linear-approved issue.
 - Small-county rule: best county needs black >= 1000 and q != "low".
 - Significance: |now - prior| > hypot(m_now, m_prior).
@@ -820,7 +850,7 @@ paths:
 paths:
   - "**/*.test.ts", "tests/**"
 ---
-- Parity tests compare against data/raw/site-D.json (the last extracted site data).
+- Parity tests compare against tests/fixtures/site-D.json (the committed site extract).
 - Golden cases for change/gap live in tests/golden-questions.yaml; add a case with every logic change.
 ```
 
@@ -867,8 +897,8 @@ affect correctness. Skip style. End with a one-line verdict: PASS or FAIL with t
 
 ### 15.6 Linear workflow
 
-1. Create a Linear project `bwdp-mcp` with milestones P0–P4.
-2. At the end of each plan-mode session: "Create a Linear issue for each task in the plan under the P2 milestone, with the spec section as the description."
+1. Create a Linear project `bwdp-mcp` with milestones S0–S5.
+2. At the end of each plan-mode session: "Create a Linear issue for each task in the plan under the S4 milestone, with the spec section as the description."
 3. Before implementing an issue: "Get BWDP-23 from Linear and implement it."
 4. Commit messages reference the issue: `feat(connectors): HMDA aggregations (BWDP-23)`. Linear links the branch and PR automatically.
 5. When `acs-release.yml` finds a new ACS year, it opens "ACS 2025 release: review and merge" in Linear with the parity diff attached.
@@ -909,21 +939,21 @@ Also useful: a deny rule for edits to `data/bwdp.json` (regenerate only), and `/
 | Using dropdowns and popovers in views | Segmented buttons and chips (menus get clipped) |
 | Hard-coding colors | Host tokens; test dark mode |
 | Forgetting the text block | Every tool returns a full text answer |
-| Mixing MCP SDK 1.x and 2.x packages | One line, pinned, noted in `CLAUDE.md` |
+| Mixing MCP SDK 1.x and 2.x packages | 2.x only, pinned, noted in `CLAUDE.md` |
 | Loading fonts/icons from a CDN | Inline them; `ui.csp` stays empty |
 | Editing the dataset by hand | Regenerate through connectors; the hook and deny rule block edits |
 
 ## 16. Acceptance criteria (definition of done)
 
-**P0.** `pnpm check` and `pnpm audit:sources` pass. `data/bwdp.json` reproduces every value of the site build dated 2026-12-31. `data/sources.json` has 47 tracked and 278 library records with all required fields.
+**S0.** `pnpm check` and `pnpm audit:sources` pass. `data/bwdp.json` reproduces every non-cite-only value of the site build dated 2026-12-31. `data/sources.json` has 47 tracked and 278 library records with all required fields.
 
-**P1.** All 14 tools appear in MCP Inspector with titles, schemas, and annotations. Each returns text and structuredContent. `get_measure`, `compare_counties`, `explain_change`, and `calculate_gap` pass their golden cases. Works in Claude Code over stdio.
+**S1.** 13 tools (`list_catalog`, `get_measure`, `compare_counties`, `explain_change`, `calculate_gap`, `get_topic_brief`, `find_help`, `find_business_support`, `search_sources`, `get_source`, `get_data_status`, `search_library`, `search_clinical_trials`) appear in MCP Inspector with titles, schemas, and annotations. Each returns text and structuredContent. `get_measure`, `compare_counties`, `explain_change`, and `calculate_gap` pass their golden cases. The five demo questions pass as tests, the golden-question suite is at 95% or better, and the PRD Case 7 text check passes. Prompts, resources, `/healthz`, and the rate limit are in place. Works in Claude Code over stdio.
 
-**P2.** Every `live` source in §6.6 is queryable via `query_source` with zod-validated params and fixtures in tests. `get_data_status` reports freshness for all 47. Manual sources have review records. Nightly and monthly Actions run green for two weeks.
+**S2.** `https://bwdp.moodyco.dev/mcp` is live through Coolify with `/healthz` green from an external check. A claude.ai custom connector runs the five demo moments. Deploy is gated on tests and rollback has been tried once. The nightly site-changed check runs. `ui.domain` computed for Claude. README with install commands for Claude Desktop, claude.ai, Claude Code, and ChatGPT.
 
-**P3.** 5 views render in Claude Desktop, the basic host, and claude.ai. Playwright matrix passes in light and dark. App tools `set_place` and `set_measure` work on claude.ai. Every view stays under the bundle budget with an empty CSP.
+**S3.** 5 views render in Claude Desktop, the basic host (360 px and 1280 px, no console or CSP errors), and claude.ai. Playwright matrix passes in light and dark. App tools `set_place` and `set_measure` work on claude.ai. Every view stays under the bundle budget with an empty CSP.
 
-**P4.** Public HTTPS deployment on the Hetzner VPS (`https://<domain>/mcp` behind Caddy) with `/healthz` green from an external check, deploy and rollback proven with `IMAGE_TAG`. `ui.domain` computed for Claude. Golden-question suite at 95% or better. README with install commands for Claude Desktop, claude.ai, Claude Code, and ChatGPT.
+**S4.** Every `live` source in §6.6 is queryable via `query_source` with zod-validated params and fixtures in tests (all 14 tools now listed). Each connector has recorded fixtures and either reproduces the site's figure or has a written mismatch report. `get_data_status` reports freshness for all 47. Manual sources have review records. Nightly and monthly Actions run green for two weeks.
 
 ## 17. Risks and mitigations
 

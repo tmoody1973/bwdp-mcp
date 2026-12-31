@@ -1,5 +1,9 @@
 # Kickoff prompt for Claude Code
 
+> **Read `docs/DESIGN_NOTES.md` first.** Where it disagrees with this file, the notes win.
+> Stages S0 to S5 replace phases P0 to P4, and the toolkit is the 2.x line.
+> Hosting is Coolify at `bwdp.moodyco.dev`; the Caddy and SSH-deploy steps below are not used.
+
 Paste everything inside the box below as your first message in Claude Code, from the folder that holds this handoff package. Run it in a fresh session with **plan mode off**; the Superpowers skills take over planning. The design and spec already exist, so the prompt asks Claude to validate them and plan against them, not to start over.
 
 ---
