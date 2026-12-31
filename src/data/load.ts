@@ -1,4 +1,5 @@
 /** Read, validate, merge the national figures into the state record, index and freeze. */
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -32,6 +33,12 @@ function readValidated<T>(path: string, schema: z.ZodType<T>): T {
     const reason = error instanceof z.ZodError ? z.prettifyError(error) : String(error);
     throw new Error(`Could not load ${path}: ${reason}`, { cause: error });
   }
+}
+
+/** A half-finished copy or a hand edit can still be valid JSON, so the bytes themselves are checked. */
+function assertChecksum(path: string, expected: string): void {
+  if (createHash("sha256").update(readFileSync(path)).digest("hex") !== expected)
+    throw new Error("data/bwdp.json does not match the checksum in data/build.json; regenerate with pnpm extract");
 }
 
 function withNation(place: RawPlace, nation: Bwdp["nation"]): Place {
@@ -73,6 +80,7 @@ export function loadDataset(dir = "data"): Dataset {
   const raw = readValidated(join(dir, "bwdp.json"), Bwdp);
   const sources = deepFreeze(readValidated(join(dir, "sources.json"), SourcesFile));
   const build = deepFreeze(readValidated(join(dir, "build.json"), BuildFile));
+  assertChecksum(join(dir, "bwdp.json"), build.checksum);
   const bwdp = deepFreeze({ ...raw, places: raw.places.map((place) => withNation(place, raw.nation)) });
   const rowsById = groupById(bwdp.published);
   return Object.freeze({

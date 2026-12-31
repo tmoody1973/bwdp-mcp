@@ -4,9 +4,11 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import { z } from "zod";
 import type { Envelope } from "../src/core/types.js";
+import { dataLine } from "../src/server/envelope.js";
 import { PROMPTS } from "../src/server/prompts.js";
 import { RESOURCE_TEMPLATES, STATIC_RESOURCES } from "../src/server/resources.js";
 import { TOOLS } from "../src/server/tools/index.js";
+import { ds } from "./helpers/ds.js";
 import { startTestServer } from "./helpers/http.js";
 
 let server: Awaited<ReturnType<typeof startTestServer>>;
@@ -74,6 +76,37 @@ test("the newer protocol era is served too", async () => {
 test("bad arguments come back as a tool error, not a crash", async () => {
   const r = await client.callTool({ name: "get_measure", arguments: { measures: [], places: ["state"] } });
   expect(r.isError).toBe(true);
+});
+
+const refused = async (name: string, args: Record<string, unknown>) => {
+  const r = await client.callTool({ name, arguments: args });
+  expect(r.isError).toBe(true);
+  expect(r.structuredContent).toMatchObject({ view: "none", unofficial: ds.build.unofficial });
+  return textOf(r);
+};
+
+test("a wrong-typed argument is refused with the unofficial notice last", async () => {
+  const text = await refused("get_measure", { measures: "own", places: ["state"] });
+  expect(text).toMatch(/^Input validation error: Invalid arguments for tool get_measure: measures: /);
+  expect(text.endsWith(dataLine(ds))).toBe(true);
+  expect(text).not.toContain("988");
+});
+
+test("a wrong-typed find_help argument also gets the 988 line, as its answers print it", async () => {
+  const answer = textOf(await client.callTool({ name: "find_help", arguments: {} }));
+  const line = answer.split("\n").find((l) => l.includes("988"));
+  expect(line).toBeTruthy();
+  const text = await refused("find_help", { need: 5 });
+  expect(text.split("\n")).toContain(line);
+  expect(text.endsWith(dataLine(ds))).toBe(true);
+});
+
+test("every tool refuses an unknown argument with the unofficial notice last", async () => {
+  for (const { name } of TOOLS) {
+    const text = await refused(name, { __x: 1 });
+    expect(text).toContain('Unrecognized key: "__x"');
+    expect(text.endsWith(dataLine(ds)), name).toBe(true);
+  }
 });
 
 test("5 prompts, 3 resources, 4 templates; an unknown resource is an error", async () => {
