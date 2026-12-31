@@ -43,6 +43,21 @@ test("filler and short words are ignored beside real ones", () => {
   expect(libraryIds("help with a suicide")).toEqual(libraryIds("suicide"));
 });
 
+test("the publisher filter keeps short words", () => {
+  const by = (publisher: string) => findLibrary(ds, { publisher }).map((l) => l.id);
+  const stored = (...res: RegExp[]) => ds.sources.library.filter((l) => res.every((re) => re.test(l.p))).map((l) => l.id);
+  expect(stored(/\bUW\b/).length).toBeGreaterThan(0);
+  expect(by("UW")).toEqual(stored(/\bUW\b/));
+  expect(by("uw")).toEqual(by("UW"));
+  expect(stored(/\bUW\b/, /\bMadison/i).length).toBeGreaterThan(0);
+  expect(by("UW Madison")).toEqual(stored(/\bUW\b/, /\bMadison/i));
+  expect(by("U")).toEqual(stored(/\bU\b/i));
+  expect(by("?!")).toEqual([]);
+  const o = searchLibrary.run(ds, { publisher: "UW" });
+  expect(o.text).not.toContain("No words were left to search");
+  expect(searchLibrary.run(ds, { query: "a" }).text).toContain("No words were left to search");
+});
+
 test("childcare and child care find the same entries", () => {
   expect(libraryIds("childcare")).toContain("lib:licensed-child-care-directory");
   expect(libraryIds("childcare")).toEqual(libraryIds("child care"));

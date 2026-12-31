@@ -17,6 +17,18 @@ const MIN_PREFIX = 4;
 const forms = (word: string): string[] => [word, `${word}s`, `${word}es`];
 const neighbours = (list: string[], size: number): string[][] => list.slice(size - 1).map((_, i) => list.slice(i, i + size));
 
+/** A word matches the same word, its plural, or (from four letters) the start of a longer one. */
+const sameWord = (stored: string, word: string): boolean =>
+  forms(word).includes(stored) || (word.length >= MIN_PREFIX && stored.startsWith(word));
+
+/** A filter naming a stored value: every word counts, however short, and none is treated as filler. */
+function names(value: string | undefined, stored: string): boolean {
+  if (value === undefined || value.trim() === "") return true;
+  const want = words(value);
+  const have = words(stored);
+  return want.length > 0 && want.every((word) => have.some((h) => sameWord(h, word)));
+}
+
 /** True when a query was given but every word of it is filler or too short to search. */
 export const noWordsLeft = (query: string | undefined): boolean =>
   query !== undefined && query.trim() !== "" && searchWords(query).length === 0;
@@ -33,9 +45,8 @@ function compounds(ds: Dataset): ReadonlyMap<string, string[]> {
 }
 
 /**
- * The program search's rule: a word matches the same word, its plural, or (from four letters) the start of a
- * longer one, and neighbouring words run together count. A solid word also counts as its two parts, so
- * "childcare" and "child care" find the same records.
+ * The program search's rule for free text: filler and short words are dropped, and neighbouring words run
+ * together count. A solid word also counts as its two parts, so "childcare" and "child care" find the same records.
  */
 function matcher(ds: Dataset, query: string | undefined): (fields: string[]) => boolean {
   if (query === undefined || query.trim() === "") return () => true;
@@ -48,7 +59,7 @@ function matcher(ds: Dataset, query: string | undefined): (fields: string[]) => 
     const joined = new Set(split.flatMap((list) =>
       [...neighbours(list, 2), ...neighbours(list, 3)].map((run) => run.join(""))));
     const has = (word: string): boolean =>
-      found.some((f) => forms(word).includes(f) || (word.length >= MIN_PREFIX && f.startsWith(word)))
+      found.some((f) => sameWord(f, word))
       || forms(word).some((form) => joined.has(form));
     return want.every(has) || has(want.join("")) || (parts?.every(has) ?? false);
   };
@@ -81,12 +92,11 @@ export function searchLibrary(
   const topics = f.topic === undefined ? undefined : new Set(topicKeys(ds, [f.topic]));
   const { kind } = f;
   const asked = matcher(ds, f.query);
-  const by = matcher(ds, f.publisher);
   return ds.sources.library.filter((l) =>
     asked([l.n, l.w, l.p])
     && (!topics || topics.has(lower(l.t)))
     && (kind === undefined || lower(l.k) === lower(kind))
-    && by([l.p]));
+    && names(f.publisher, l.p));
 }
 
 export function measuresFedBy(ds: Dataset, sourceId: string): MeasureRef[] {
