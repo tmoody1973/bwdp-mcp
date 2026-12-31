@@ -13,7 +13,7 @@ export default defineConfig(
   ]),
   tseslint.configs.recommended,
   {
-    files: ["src/**/*.ts"],
+    files: ["src/**/*.{ts,tsx,mts,cts}"],
     ignores: ["src/live/**"],
     rules: {
       "no-restricted-globals": [
