@@ -1,0 +1,95 @@
+# Every night: download the site again and see whether its data changed.
+# If it did, open a pull request for the owner to approve. This never pushes to main and never deploys.
+name: site-check
+
+on:
+  schedule:
+    - cron: "17 9 * * *" # 09:17 UTC, about 3 a.m. in Wisconsin
+  workflow_dispatch:
+    inputs:
+      rehearse:
+        description: "Open the pull request even if nothing changed (to test this workflow)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: site-check
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Download the site and regenerate the data files
+        run: pnpm extract --fetch
+
+      # The copy date changes on every run, so "changed" is judged on content only:
+      # the fingerprint of the figures file, and the source list with its dates removed.
+      - name: Did the content change?
+        id: diff
+        env:
+          REHEARSE: ${{ inputs.rehearse }}
+        run: |
+          OLD_SUM=$(git show HEAD:data/build.json | jq -r .checksum)
+          NEW_SUM=$(jq -r .checksum data/build.json)
+          OLD_SRC=$(git show HEAD:data/sources.json | jq -S 'del(.. | .lastIngested?)' | sha256sum)
+          NEW_SRC=$(jq -S 'del(.. | .lastIngested?)' data/sources.json | sha256sum)
+          FIGURES=no; SOURCES=no
+          [ "$OLD_SUM" != "$NEW_SUM" ] && FIGURES=yes
+          [ "$OLD_SRC" != "$NEW_SRC" ] && SOURCES=yes
+          echo "figures=$FIGURES" >> "$GITHUB_OUTPUT"
+          echo "sources=$SOURCES" >> "$GITHUB_OUTPUT"
+          if [ "$FIGURES" = yes ] || [ "$SOURCES" = yes ] || [ "$REHEARSE" = true ]; then
+            echo "report=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "report=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::The site's data is unchanged. Nothing to do."
+          fi
+
+      - name: Open a pull request for the owner to approve
+        if: steps.diff.outputs.report == 'yes'
+        env:
+          FIGURES: ${{ steps.diff.outputs.figures }}
+          SOURCES: ${{ steps.diff.outputs.sources }}
+          REHEARSE: ${{ inputs.rehearse }}
+        run: |
+          DAY=$(date -u +%F)
+          BRANCH="site-check/$DAY-${GITHUB_RUN_ID}"
+          TITLE="Site data changed on $DAY"
+          [ "$FIGURES" = no ] && [ "$SOURCES" = no ] && TITLE="REHEARSAL, do not merge: site-check on $DAY"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add data tests/fixtures
+          {
+            echo "The nightly check downloaded the site and its data differs from the copy this server serves."
+            echo
+            echo "- Figures file changed: **$FIGURES**"
+            echo "- Source list changed: **$SOURCES**"
+            echo "- Lines changed in \`data/bwdp.json\`: $(git diff --cached --numstat -- data/bwdp.json | awk '{print "+"$1" / -"$2}')"
+            echo
+            echo "Read the diff before merging: merging makes the server serve the new figures on its next deploy."
+            echo "If \`check\` is red, a figure the tests pin has changed. That is expected when the site updates; the pinned value needs a deliberate update in the same pull request."
+            [ "$REHEARSE" = true ] && echo && echo "_This run was a rehearsal: the pull request was opened even though nothing had changed._"
+          } > "$RUNNER_TEMP/body.md"
+          git commit -m "data: site copy of $DAY"
+          git push -u origin "$BRANCH"
+          gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          # A pull request opened by this workflow does not start other workflows by itself, so start the check here.
+          gh workflow run ci.yml --ref "$BRANCH"
