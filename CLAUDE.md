@@ -11,12 +11,14 @@ docs/TECH_SPEC.md for contracts. Plan first in plan mode, then build each issue 
 - Stdio server: pnpm -s start -- --stdio
 - Build views: pnpm build:views
 - Source audit (must pass): pnpm audit:sources
+- Census check (needs CENSUS_API_KEY; writes data/checks.json and a report): pnpm check:sources
 - MCP Inspector: npx @modelcontextprotocol/inspector
 - Smoke check against a running server: pnpm smoke [url]   # real client: health, 13 tools, one call
 - Build the image locally: docker build -t bwdp-mcp:test .
 - Deploy: merge a pull request into main (direct pushes are refused). ci.yml runs check + audit:sources + build; on success deploy.yml asks Coolify to release and confirms /healthz reports that commit (https://bwdp.moodyco.dev/mcp)
 - Rollback: Coolify > bwdp-mcp app > Rollback > "Roll Back To This Image" (about 25 s). Return to latest: run the deploy workflow by hand
 - Nightly: site-check.yml downloads the site; if its data changed it opens a pull request. Its check is held until someone presses "Approve and run workflows"
+- Monthly: source-check.yml fetches the Census tables and compares them with the site; if the results changed it opens or refreshes one pull request (branch source-check/acs-core) whose text is the report. Merging changes no figure
 - Design decisions: docs/DESIGN_NOTES.md (wins over PRD and spec where they differ)
 
 ## Hard rules

@@ -1,0 +1,83 @@
+# Once a month: fetch the Census Bureau's own tables, rebuild the core measures and set them beside the site's figures.
+# If the results changed, open a pull request whose text is the report. This never pushes to main and never changes a figure.
+name: source-check
+
+on:
+  schedule:
+    - cron: "41 10 3 * *" # the 3rd of each month, 10:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: source-check
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: source-check/acs-core
+      REPORT: data/candidate/acs-core-report.md
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # The only step that holds the key. If the Census does not answer, or an answer is incomplete,
+      # this fails, nothing is written, and the last results stay in place.
+      - name: Fetch the Census tables and compare them with the site
+        env:
+          CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
+        run: pnpm check:sources
+
+      # The check date changes on every run, so "changed" is judged on the findings only.
+      - name: Did the results change?
+        id: diff
+        run: |
+          OLD=$(git show HEAD:data/checks.json | jq -S 'del(.checkedAt)' | sha256sum)
+          NEW=$(jq -S 'del(.checkedAt)' data/checks.json | sha256sum)
+          if [ "$OLD" = "$NEW" ]; then
+            echo "report=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::The Census results are the same as the last merged check. Nothing to do."
+          else
+            echo "report=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      # One branch, reused, so unmerged pull requests do not pile up: a newer run replaces the older one.
+      - name: Open or refresh the pull request for the owner to read
+        if: steps.diff.outputs.report == 'yes'
+        run: |
+          DAY=$(date -u +%F)
+          LIMIT=58000
+          {
+            head -c "$LIMIT" "$REPORT"
+            if [ "$(wc -c < "$REPORT")" -gt "$LIMIT" ]; then
+              printf '\n\n_The report was cut here to fit. Run `pnpm check:sources` for all of it._\n'
+            fi
+            echo
+            echo "---"
+            echo "**To run the tests, press \"Approve and run workflows\" on this page.** GitHub holds them because this pull request was opened by automation."
+            echo
+            echo "Merging changes no figure. It makes answers say which figures were checked against the Census on $DAY, and name any that differ."
+          } > "$RUNNER_TEMP/body.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add data/checks.json
+          git commit -m "data: Census check of $DAY"
+          git push --force origin "$BRANCH"
+          TITLE="Census check of $DAY"
+          if [ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null)" = OPEN ]; then
+            gh pr edit "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          fi

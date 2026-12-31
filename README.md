@@ -85,7 +85,7 @@ Every answer comes twice: as text a person can read, and as structured data (JSO
 
 - **Predict.** Ask "What will poverty be in 2030?" and it declines, then gives the measured figures.
 - **Fill a gap.** Where the site publishes no figure for a place, the answer says "not published for this place".
-- **Speak for the publishers.** Figures are copied from the Black Wisconsin Data Project site, not fetched from the Census Bureau or other publishers. Each answer links the original table so you can check.
+- **Speak for the publishers.** Figures are copied from the Black Wisconsin Data Project site, not fetched from the Census Bureau or other publishers. Each answer links the original table so you can check. For the nine core Census measures, a separate monthly job fetches the Census Bureau's own tables and compares them; an answer says "Checked against the Census Bureau's own data" only for figures that job has compared, with the date.
 
 One thing to watch: an assistant may add its own arithmetic, commentary or web search around the server's figures. If it matters, ask it to answer "using only the bwdp tools" and to say which parts did not come from them.
 
@@ -151,6 +151,7 @@ In claude.ai, open Settings, then Connectors, then add a custom connector with t
 - `https://bwdp.moodyco.dev/healthz` shows the running version as `commit`.
 - `pnpm smoke https://bwdp.moodyco.dev` connects a real client and checks the health, the 13 tools and one real answer.
 - Every night a job downloads the site again. If its data changed, it opens a pull request for the owner to approve. Nothing changes on the server until that is merged.
+- Once a month a job fetches the Census Bureau's tables for the nine core measures, rebuilds each figure and sets it beside the site's. If the results changed, it opens one pull request whose text is the report. Merging it changes no figure: the site's figure is always the one served, and a difference is named beside it.
 
 **To roll back:** in Coolify, open the `bwdp-mcp` app, then Rollback, then press "Roll Back To This Image" on the build you want. Tried on 2026-12-31: the earlier version was answering about 25 seconds after the click. For up to a minute or so both versions answer while Coolify swaps them. To return to the latest, run the `deploy` workflow by hand on GitHub (about 40 seconds).
 
@@ -164,6 +165,12 @@ To take a new copy (`--fetch` uses the network and rewrites files under `data/` 
 pnpm extract --fetch   # downloads the site's page and rewrites the copy
 pnpm check
 pnpm audit:sources     # checks that every figure still has its source
+```
+
+To run the Census comparison yourself (needs a free Census API key in `CENSUS_API_KEY`; writes `data/checks.json` and a report under `data/candidate/`):
+
+```sh
+pnpm check:sources
 ```
 
 Do not edit `data/bwdp.json` by hand. A new copy can change figures, so some tests may then need review.
