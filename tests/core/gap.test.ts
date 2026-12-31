@@ -38,10 +38,41 @@ test("targets keep the fixed order whatever order was asked", () => {
     .toEqual(["Black residents statewide", "White residents in Milwaukee County"]);
 });
 
-test("a target that is worse is already there", () => {
-  const all = gapTargets(ds, ds.placeById.get("053")!, ref("own"));
-  expect(all.find((x) => x.label === "Best county: Ozaukee County"))
-    .toMatchObject({ estimate: null, alreadyThere: true, estimateDisplay: "Already there" });
+const incomeState = (v: number): Place => ({
+  ...state, m: { income: { ...state.m.income!, b: { ...state.m.income!.b!, v } } },
+});
+
+test("a current figure better by more than the margin of error is already there", () => {
+  const [best] = gapTargets(ds, ds.placeById.get("065")!, ref("income"), ["best_county"]);
+  expect(best).toEqual({
+    label: "Best county: Waukesha County", display: "$66,078",
+    estimate: null, estimateDisplay: "Already there", alreadyThere: true,
+  });
+});
+
+describe("a better figure that is not a tested difference is not already there", () => {
+  test("a zero margin: Jackson County, 100.0% from 3 households", () => {
+    const row = compareGap(ds, ds.placeById.get("053")!, ref("own"), ["best_county"]).rows[0]!;
+    expect(row).toMatchObject(
+      { why: MARGIN_WHY, entry: { estimate: null, estimateDisplay: "Gap: 52.2 points", alreadyThere: false } });
+  });
+
+  test("within the margin, as a rate and in dollars", () => {
+    expect(white(stateWith({ v: 0.73 }))).toMatchObject(
+      { why: WITHIN_WHY, entry: { estimate: null, estimateDisplay: "Gap: 0.3 points", alreadyThere: false } });
+    const dollars = white(incomeState(state.m.income!.w!.v + 100), ref("income"));
+    expect(dollars).toMatchObject(
+      { why: WITHIN_WHY, entry: { estimateDisplay: "Gap in median income: $100", alreadyThere: false } });
+  });
+
+  test("denial has no margins, so it is never already there and keeps its own sentence", () => {
+    const own = state.m.denial!;
+    const place = { ...state, m: { denial: { ...own, b: { ...own.b!, v: 0.1 } } } };
+    expect(white(place, ref("denial"))).toMatchObject({
+      why: "No people estimate is given: the base counts loan applications, not people.",
+      entry: { estimate: null, estimateDisplay: "Gap: 5.0 points", alreadyThere: false },
+    });
+  });
 });
 
 test("a place that is its own best county is not compared with itself", () => {
@@ -51,7 +82,9 @@ test("a place that is its own best county is not compared with itself", () => {
 });
 
 test("nobroadband never gives a people count", () => {
-  const rows = compareGap(ds, state, ref("nobroadband")).rows.filter((row) => !row.entry.alreadyThere);
+  // Only where the target is ahead: a lead for the place is judged by the margin test alone.
+  const rows = compareGap(ds, state, ref("nobroadband")).rows
+    .filter((row) => row.target.value! < state.m.nobroadband!.b!.v);
   expect(rows.length).toBeGreaterThan(0);
   for (const row of rows) {
     expect(row.why).toBe(BROADBAND_WHY);

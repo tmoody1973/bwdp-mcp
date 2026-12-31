@@ -59,10 +59,19 @@ test("the best county is named and cited as itself", () => {
 });
 
 test("every target already there", () => {
-  const o = run({ measure: "own", place: "053", targets: ["best_county"] });
-  expect(o.envelope.headline).toBe(
-    "Black residents in Jackson County are already at or past every comparison figure shown for Homeownership rate.");
+  const o = run({ measure: "income", place: "065", targets: ["best_county"] });
+  expect(o.envelope.headline).toBe("Black residents in Lafayette County are already at or past every comparison "
+    + "figure shown for Median household income.");
   expect(o.text).not.toContain(METHOD);
+});
+
+test("an untested lead is shown as a difference, not as ahead or behind", () => {
+  const o = run({ measure: "own", place: "053", targets: ["best_county"] });
+  expect(o.envelope.headline).toBe("Homeownership rate for Black residents in Jackson County is 100.0%; the target "
+    + '"Best county: Ozaukee County" is 47.8% (margin of error 10.4 points). Gap: 52.2 points.');
+  expect(o.text).not.toMatch(/already/i);
+  expect(o.text).toContain(
+    "No people estimate is given: the source gives no usable margin of error for one of the figures.");
 });
 
 test("a place that is its own best county says so", () => {

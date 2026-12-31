@@ -182,12 +182,12 @@
   expect:
     headlineIncludes: "Not published for this place, so no gap can be calculated."
 - id: gq-gap-already
-  q: Is Black homeownership in Jackson County already at the best county level?
+  q: Is Black household income in Lafayette County already at the best county level?
   tool: calculate_gap
-  args: { measure: "own", place: "053", targets: ["best_county"] }
+  args: { measure: "income", place: "065", targets: ["best_county"] }
   expect:
     headlineIncludes: "already at or past every comparison figure shown"
-    target: { label: "Best county: Ozaukee County", estimateDisplay: "Already there" }
+    target: { label: "Best county: Waukesha County", estimateDisplay: "Already there" }
 - id: gq-16
   q: Who gives loans to Black-owned businesses in Wisconsin?
   tool: find_business_support

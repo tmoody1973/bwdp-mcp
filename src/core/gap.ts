@@ -62,29 +62,35 @@ function findTarget(ds: Dataset, place: Place, m: MeasureRef, key: TargetKey): F
   }
 }
 
-/** First match wins. Both values are real numbers: the callers have dropped withheld ones. */
-function estimateFor(
-  m: MeasureRef, current: EnvelopeValue, target: EnvelopeValue,
-): Pick<Target, "estimate" | "estimateDisplay" | "alreadyThere"> & { why?: string } {
+type Estimate = Pick<Target, "estimate" | "estimateDisplay" | "alreadyThere"> & { why?: string };
+
+/**
+ * First match wins. Both values are real numbers: the callers have dropped withheld ones.
+ * "Already there" and a people count both need a difference that passes the change-over-time test.
+ */
+function estimateFor(m: MeasureRef, current: EnvelopeValue, target: EnvelopeValue): Estimate {
   const now = current.value!;
   const then = target.value!;
-  if (m.better !== "" && !isBetter(then, now, m.better)) {
+  // null when a margin is missing or zero.
+  const { significant } = testChange({ v: then, m: target.margin }, { v: now, m: current.margin });
+  // With no direction on the measure, neither figure can be behind the other.
+  const behind = isBetter(then, now, m.better);
+  if (m.better !== "" && !behind && significant) {
     return { estimate: null, estimateDisplay: "Already there", alreadyThere: true };
   }
   const difference = Math.abs(then - now);
-  const points = `Gap: ${(difference * 100).toFixed(1)} points`;
-  const none = (why: string, estimateDisplay = points) =>
-    ({ estimate: null, estimateDisplay, alreadyThere: false, why });
-  if (current.unit === "usd") return none(WHY.usd, `Gap in median income: ${usd(difference)}`);
-  if (m.better === "") return none(WHY.direction);
+  const gap = current.unit === "usd"
+    ? `Gap in median income: ${usd(difference)}` : `Gap: ${(difference * 100).toFixed(1)} points`;
+  const none = (why: string): Estimate => ({ estimate: null, estimateDisplay: gap, alreadyThere: false, why });
+  const untested = significant === null ? WHY.margin : WHY.within;
+  if (m.better === "") return none(current.unit === "usd" ? WHY.usd : WHY.direction);
   if (m.id === "denial") return none(WHY.denial);
+  if (!behind) return none(untested);
+  if (current.unit === "usd") return none(WHY.usd);
   if (m.id === "nobroadband") return none(WHY.broadband);
   if (current.base === null) return none(WHY.base);
   if (current.reliability === "care" || target.reliability === "care") return none(WHY.care);
-  // The same test as a change over time: null when a margin is missing or zero.
-  const { significant } = testChange({ v: then, m: target.margin }, { v: now, m: current.margin });
-  if (significant === null) return none(WHY.margin);
-  if (!significant) return none(WHY.within);
+  if (!significant) return none(untested);
   const estimate = Math.round(current.base * difference);
   return { estimate, estimateDisplay: num(estimate), alreadyThere: false };
 }
