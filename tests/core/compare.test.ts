@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { bestCounty, isBetter, rankCounties } from "../../src/core/compare.js";
+import { bestCounties, bestCounty, isBetter, rankCounties } from "../../src/core/compare.js";
 import { resolveMeasure } from "../../src/data/catalog.js";
 import { ds } from "../helpers/ds.js";
 
@@ -57,7 +57,11 @@ test("sort overrides the measure's direction", () => {
   expect(values("asc")[0]).toBeLessThan(values("desc")[0]!);
 });
 
-test("equal stored values are ordered by county name", () => {
+test("equal stored values share a rank and are listed by county name", () => {
+  for (const m of ds.publishedMeasures) {
+    const ranked = rank(m.id, { minBlack: 0 }).filter((x) => x.rank !== null);
+    for (const x of ranked) expect(x.rank).toBe(ranked.filter((y) => y.value !== x.value && (m.better === "low" ? y.value! < x.value! : y.value! > x.value!)).length + 1);
+  }
   const ties = ds.publishedMeasures.flatMap((m) => {
     const ranked = rank(m.id, { minBlack: 0 }).filter((x) => x.rank !== null);
     return ranked.slice(1).flatMap((x, i) => (x.value === ranked[i]!.value ? [[ranked[i]!.placeName, x.placeName]] : []));
@@ -85,7 +89,17 @@ describe("bestCounty", () => {
 
   test("is null when the measure has no direction or no county figure", () => {
     const flat = ds.publishedMeasures.find((m) => m.better === "")!;
-    expect(bestCounty(ds, ref(flat.id))).toBeNull();
-    expect(bestCounty(ds, ref(ds.publishedMeasures.find((m) => m.area === "safety")!.id))?.value.reliability ?? "ok").toBe("ok");
+    const noCounties = ds.publishedMeasures.find((m) =>
+      m.better !== "" && ds.publishedById.get(m.id)!.every((row) => row.place === "state"))!;
+    for (const m of [flat, noCounties]) {
+      expect(bestCounty(ds, ref(m.id))).toBeNull();
+      expect(bestCounties(ds, ref(m.id))).toEqual([]);
+    }
+  });
+
+  test("returns every county tied for best, and bestCounty is the first by name", () => {
+    const flu = ref("p:medicare-members-who-got-a-flu-shot");
+    expect(bestCounties(ds, flu).map((b) => b.place.name)).toEqual(["Dane County", "Ozaukee County"]);
+    expect(bestCounty(ds, flu)!.place.name).toBe("Dane County");
   });
 });

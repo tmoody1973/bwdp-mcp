@@ -91,6 +91,12 @@ function numberSources(values: EnvelopeValue[]) {
   return found;
 }
 
+/** Each value's "[n]", in order, numbered as sourceLines and figureTable number them. */
+export function sourceRefs(values: EnvelopeValue[]): string[] {
+  const sources = numberSources(values);
+  return values.map((value) => sources.get(sourceKey(value))!.ref);
+}
+
 /** Numbered to match the Source column of figureTable when both get the same values. */
 export function sourceLines(values: EnvelopeValue[]): string[] {
   return [...numberSources(values).values()].map(({ ref, source, urls }) => {

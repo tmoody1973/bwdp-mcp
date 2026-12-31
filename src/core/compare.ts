@@ -44,7 +44,7 @@ function toRanking({ place, value }: County): Omit<Ranking, "rank"> {
   };
 }
 
-/** Ranked counties first (best first, ties by name), then the rest by name with the reason. */
+/** Ranked counties first (best first; equal values share a rank, by name), then the rest by name with the reason. */
 export function rankCounties(ds: Dataset, m: MeasureRef, opts: RankOptions): Ranking[] {
   const counties = countiesByName(ds, m).map((county) => ({ county, reason: excludedReason(county, m, opts) }));
   // With no direction on the measure, the largest figure comes first.
@@ -53,19 +53,28 @@ export function rankCounties(ds: Dataset, m: MeasureRef, opts: RankOptions): Ran
     .filter(({ reason }) => reason === undefined)
     .map(({ county }) => toRanking(county))
     .sort((a, b) => sign * (a.value! - b.value!)) // stable, so equal values keep name order
-    .map((row, i) => ({ rank: i + 1, ...row }));
+    // The rank is the position of the first equal value, so ties read 1, 1, 3.
+    .map((row, _, sorted) => ({ rank: sorted.findIndex((other) => other.value === row.value) + 1, ...row }));
   const excluded = counties.flatMap(({ county, reason }) =>
     (reason === undefined ? [] : [{ rank: null, ...toRanking(county), excludedReason: reason }]));
   return [...ranked, ...excluded];
 }
 
-/** The site's rule: at least 1,000 Black residents and reliability exactly "ok". */
-export function bestCounty(ds: Dataset, m: MeasureRef): { place: Place; value: EnvelopeValue } | null {
-  let best: { place: Place; value: EnvelopeValue } | null = null;
+type Best = { place: Place; value: EnvelopeValue };
+
+/** Every county tied for best, by name, under the site's rule: 1,000 Black residents and reliability "ok". */
+export function bestCounties(ds: Dataset, m: MeasureRef): Best[] {
+  let best: Best[] = [];
   if (m.better === "") return best;
   for (const { place, value } of countiesByName(ds, m)) {
     if (!value || value.value === null || value.reliability !== "ok" || place.black < BEST_COUNTY_MIN_BLACK) continue;
-    if (!best || isBetter(value.value, best.value.value!, m.better)) best = { place, value };
+    const top = best[0]?.value.value;
+    if (top == null || isBetter(value.value, top, m.better)) best = [{ place, value }];
+    else if (value.value === top) best = [...best, { place, value }];
   }
   return best;
+}
+
+export function bestCounty(ds: Dataset, m: MeasureRef): Best | null {
+  return bestCounties(ds, m)[0] ?? null;
 }

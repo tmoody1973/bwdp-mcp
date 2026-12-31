@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { EnvelopeValue } from "../../src/core/types.js";
 import {
   SOURCE_DATA_NOTE, UNOFFICIAL, baseEnvelope, cleanSourceText, dataLine, errorOutput,
-  mdTable, sourceLines, toToolResult,
+  mdTable, sourceLines, sourceRefs, toToolResult,
 } from "../../src/server/envelope.js";
 import { ds } from "../helpers/ds.js";
 
@@ -102,6 +102,7 @@ test("source lines: one per distinct source and period", () => {
     "[2] Source: Survey, 2019. https://s.test (copied from the site on 2026-12-31)",
   ]);
   expect(sourceLines([])).toEqual([]);
+  expect(sourceRefs([value("2024", "B1"), value("2019"), value("2024", "B1")])).toEqual(["[1]", "[2]", "[1]"]);
 });
 
 test("error output offers candidates and points at list_catalog", () => {

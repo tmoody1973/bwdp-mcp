@@ -141,7 +141,7 @@
   args: { measure: "own", limit: 72 }
   expect:
     textIncludes:
-      - "Showing 72 of 72 counties (11 ranked, 61 not ranked)."
+      - "Showing 72 of 72 counties. Ranked: 11. Not ranked: 48 not published for this place, 13 with fewer than 1,000 Black residents."
       - "| - | Adams County | Not published for this place |"
       - "fewer than 1000 Black residents"
     values:
