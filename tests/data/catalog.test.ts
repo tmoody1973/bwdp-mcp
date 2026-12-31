@@ -76,3 +76,28 @@ describe("ids ignore letter case and surrounding space", () => {
     const r = resolveTopic(ds, s); expect(r.ok && r.value.id).toBe(s.trim().toLowerCase());
   });
 });
+
+describe("short input is never guessed", () => {
+  test.each(["q", "x", "z", "ee", " q county "])("place '%s' is refused", (s) => {
+    expect(resolvePlace(ds, s)).toEqual({ ok: false, input: s, candidates: [] });
+  });
+  test.each(["q", "gr"])("measure and topic '%s' are refused", (s) => {
+    expect(resolveMeasure(ds, s).ok).toBe(false); expect(resolveTopic(ds, s).ok).toBe(false);
+  });
+  test("an ambiguous place fragment is refused with candidates", () => {
+    const r = resolvePlace(ds, "wau");
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.candidates).toEqual(expect.arrayContaining(["Waukesha County", "Waupaca County"]));
+  });
+  test("exact 'Green' beats 'Green Lake'", () => {
+    const r = resolvePlace(ds, "Green"); expect(r.ok && r.value.name).toBe("Green County");
+  });
+});
+
+// Candidates are de-duplicated by name, so a repeated name would hide an item.
+test.each([
+  ["measure titles", [...ds.bwdp.measures, ...ds.publishedMeasures].map((m) => m.t), 91],
+  ["place names", ds.bwdp.places.map((p) => p.name), 73],
+])("%s are unique", (_, names, count) => {
+  expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(count);
+});

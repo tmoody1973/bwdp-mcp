@@ -13,6 +13,8 @@ const PUBLISHED_UNITS: Record<PublishedMeasure["unit"], Unit> = {
 };
 const STATE_ALIASES = ["wisconsin", "wi", "statewide"];
 const MAX_CANDIDATES = 5;
+/** Shorter fragments are too easy to hit by accident ("q" is only in Marquette). */
+const MIN_PARTIAL_LENGTH = 3;
 
 const normalize = (input: string): string => input.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -23,7 +25,7 @@ type Lookup<T> = {
   shortName?: (item: T) => string;
 };
 
-/** Exact id, then exact name, then a unique substring of the name. `id` and `text` arrive lowercased. */
+/** Exact id, then exact name, then a unique substring of at least three characters. `id` and `text` arrive lowercased. */
 function match<T extends { id: string }>(
   input: string, id: string, text: string, { items, name, shortName = name }: Lookup<T>,
 ): Resolved<T> {
@@ -31,10 +33,12 @@ function match<T extends { id: string }>(
   const byId = items.find((item) => item.id.toLowerCase() === id);
   if (byId) return { ok: true, value: byId };
   const exact = items.filter((item) => lower(item) === text || shortName(item).toLowerCase() === text);
-  const partial = text ? items.filter((item) => lower(item).includes(text)) : [];
+  const longEnough = text.length >= MIN_PARTIAL_LENGTH;
+  const partial = longEnough ? items.filter((item) => lower(item).includes(text)) : [];
   const found = exact.length > 0 ? exact : partial;
   if (found.length === 1) return { ok: true, value: found[0]! };
-  const similar = text.length >= 3 ? items.filter((item) => lower(item).startsWith(text.slice(0, 3))) : [];
+  const similar = longEnough
+    ? items.filter((item) => lower(item).startsWith(text.slice(0, MIN_PARTIAL_LENGTH))) : [];
   const candidates = [...new Set([...found, ...similar].map(name))].slice(0, MAX_CANDIDATES);
   return { ok: false, input, candidates };
 }
