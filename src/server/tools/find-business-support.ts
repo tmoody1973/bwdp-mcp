@@ -14,6 +14,13 @@ const inputSchema = z.strictObject({
 /** The site's wording for each need. */
 const SITE_NEEDS = { loans: "Loans and money", contracts: "Contracts", advice: "Advice", networks: "Networks" } as const;
 
+/**
+ * The site files some lender directories under Advice or Networks, so "loans" alone misses them.
+ * ponytail: loans only, the one need where this was seen; add a pattern per need if another turns up.
+ */
+const MENTIONS_LENDING = /\b(loan|lend)/i;
+const FILED_ELSEWHERE = "The site files these under another heading; their name or description mentions loans or lenders.";
+
 export const findBusinessSupport: ToolDef<typeof inputSchema> = {
   name: "find_business_support",
   title: "Find business support",
@@ -23,6 +30,8 @@ export const findBusinessSupport: ToolDef<typeof inputSchema> = {
   run(ds, input) {
     const { need, place } = input;
     const listed = findPrograms(ds, { area: "biz" });
+    const nearest = need !== "loans" ? [] : listed.filter((p) =>
+      p.need !== SITE_NEEDS.loans && MENTIONS_LENDING.test(`${p.name} ${p.whatItDoes}`));
     return listingAnswer(ds, {
       query: input, place,
       // The site's category exactly, not the word search find_help uses.
@@ -30,6 +39,7 @@ export const findBusinessSupport: ToolDef<typeof inputSchema> = {
       subject: need ?? "Black-owned businesses",
       searched: echo(need ?? "Black-owned businesses"),
       needsListed: distinctNeeds(listed),
+      nearest, nearestNotes: [FILED_ELSEWHERE],
       tables: [loansTable(ds), industryTable(ds), conditionsTable(ds)],
     });
   },
