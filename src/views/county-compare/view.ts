@@ -13,6 +13,8 @@ const ALL_COUNTIES = 72;
 const MIN_BLACK = 1000;
 const FLAG_COLUMN = 5;
 const LOAD_FAILED = "Could not load that. The rows shown are unchanged.";
+const BASE_NOTE = "Base is the number of people the figure is measured on. "
+  + "It is not the county's Black population, which decides whether a county is ranked.";
 const DIFFERS = "Some figures here differ from the Census Bureau's data. See the written answer.";
 
 /** Answers already asked to fill out, so a redraw or a failure does not ask again. */
@@ -199,9 +201,13 @@ function controls(p: Panel, root: HTMLElement): HTMLElement {
 
 function actions(p: Panel): HTMLElement {
   const full = p.ctx.displayMode === "fullscreen";
-  const say = (label: string, text: string) => (p.ctx.canSay ? [button(label, () => ask(p, p.ctx.say(text)))] : []);
+  // With no county ranked and no statewide figure there is nothing to open or to ask about.
+  const ranked = p.env.rankings!.some((r) => r.rank !== null);
+  const known = ranked || markLabel(p) !== undefined;
+  const say = (label: string, text: string) =>
+    (p.ctx.canSay && known ? [button(label, () => ask(p, p.ctx.say(text)))] : []);
   return el("div", { class: "actions" },
-    ...(!full && p.ctx.canFullscreen
+    ...(!full && ranked && p.ctx.canFullscreen
       ? [button(`See all ${ALL_COUNTIES} counties`, () => ask(p, p.ctx.requestFullscreen()), { class: "primary" })] : []),
     ...say("What would it take?",
       `What would it take to close the gap on "${p.title}" for Black residents of Wisconsin?`),
@@ -239,7 +245,8 @@ const notes = (p: Panel): HTMLElement =>
 
 function body(p: Panel, root: HTMLElement): HTMLElement[] {
   if (p.ctx.displayMode === "fullscreen") {
-    return [...(p.ctx.canCall ? [controls(p, root)] : []), p.status, table(p), heldBox(p), notes(p), actions(p)];
+    return [...(p.ctx.canCall ? [controls(p, root)] : []), p.status, table(p),
+      el("p", { class: "base-note", text: BASE_NOTE }), heldBox(p), notes(p), actions(p)];
   }
   const drawn = p.rows.length > 0 ? [legend(p), barRows(p)] : [];
   return [...drawn, heldBox(p), actions(p), p.status];

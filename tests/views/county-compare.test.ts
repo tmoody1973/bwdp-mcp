@@ -172,6 +172,25 @@ test("a measure that ranks no county says so and draws no bars", () => {
   expect(all("svg, .row, .legend")).toHaveLength(0);
 });
 
+test("with no county ranked there is nothing to 'see all' of; the question needs a statewide figure", () => {
+  const env = run({ measure: NO_COUNTY });
+  draw(env);
+  expect(buttons()).toEqual(["What would it take?"]);
+  for (const displayMode of ["inline", "fullscreen"] as const) {
+    draw({ ...env, values: env.values.filter((v) => v.placeId !== "state") }, { displayMode, canCall: false });
+    expect(buttons()).toEqual([]);
+  }
+});
+
+test("under the full table, one line says what Base counts", () => {
+  const line = "Base is the number of people the figure is measured on. "
+    + "It is not the county's Black population, which decides whether a county is ranked.";
+  draw(run({ measure: "childpov", limit: 72 }), { displayMode: "fullscreen" });
+  expect(root.querySelector(".table + .base-note")!.textContent).toBe(line);
+  draw(childPoverty());
+  expect(text()).not.toContain(line);
+});
+
 test("with no statewide figure there is no mark and no 'statewide'", () => {
   draw(run({ measure: "p:life-expectancy-at-birth-in-years" }));
   expect(rows().length).toBeGreaterThan(0);
