@@ -147,3 +147,44 @@
     values:
       - { measure: "own", place: "state", group: black, display: "27.3%" }
       - { measure: "own", place: "001", group: black, display: "Not published for this place" }
+- id: gq-07
+  q: How many more Black adults would need a bachelor's degree to match white residents?
+  tool: calculate_gap
+  args: { measure: "bachelors", place: "state", targets: ["white"] }
+  expect:
+    headlineIncludes: "38,621 more Black adults with a bachelor's degree"
+    target: { label: "White residents in Wisconsin", estimateDisplay: "38,621" }
+- id: gq-08
+  q: How many more Black homeowners would it take to match the White rate?
+  tool: calculate_gap
+  args: { measure: "own", place: "state", targets: ["white"] }
+  expect:
+    headlineIncludes: "60,900 more Black households owning a home"
+    target: { label: "White residents in Wisconsin", estimateDisplay: "60,900" }
+- id: gq-gap-income
+  q: What would it take for Black household income to match white households?
+  tool: calculate_gap
+  args: { measure: "income", targets: ["white"] }
+  expect:
+    target: { label: "White residents in Wisconsin", estimateDisplay: "Gap in median income: $37,768" }
+    textIncludes: ["No people estimate is given: this measure is a dollar amount, not a count of people."]
+- id: gq-gap-denial
+  q: How big is the home loan denial gap between Black and white applicants?
+  tool: calculate_gap
+  args: { measure: "denial", targets: ["white"] }
+  expect:
+    target: { label: "White residents in Wisconsin", estimateDisplay: "Gap: 21.8 points" }
+    textIncludes: ["No people estimate is given: the base counts loan applications, not people."]
+- id: gq-gap-withheld
+  q: What would it take to close the Black homeownership gap in a county with no published figure?
+  tool: calculate_gap
+  args: { measure: "own", place: "001" }
+  expect:
+    headlineIncludes: "Not published for this place, so no gap can be calculated."
+- id: gq-gap-already
+  q: Is Black child poverty in Dane County already at the best county level?
+  tool: calculate_gap
+  args: { measure: "childpov", place: "025", targets: ["best_county"] }
+  expect:
+    headlineIncludes: "already at or past every comparison rate"
+    target: { label: "Best county: Dane County", estimateDisplay: "Already there" }

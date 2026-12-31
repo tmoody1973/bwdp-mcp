@@ -1,0 +1,126 @@
+/** calculate_gap: how far the Black-resident figure is from other groups' current figures. Never a forecast. */
+import { z } from "zod";
+import { compareGap, GAP_NOTE, TARGET_KEYS, type Gap, type GapRow } from "../../core/gap.js";
+import { noFigure } from "../../core/format.js";
+import { OTHER_GROUP_TABLE_CAVEAT } from "../../core/measures.js";
+import type { EnvelopeValue, ToolOutput } from "../../core/types.js";
+import { resolveMeasure, resolvePlace, type MeasureRef } from "../../data/catalog.js";
+import type { Dataset, Place } from "../../data/load.js";
+import {
+  baseEnvelope, CARE_CAVEAT, dataLine, echo, errorOutput, figureTable, mdTable, SOURCE_DATA_NOTE, sourceLines,
+} from "../envelope.js";
+import type { ToolDef } from "./tool-def.js";
+
+const inputSchema = z.strictObject({
+  measure: z.string(),
+  place: z.string().optional(),
+  targets: z.array(z.enum(TARGET_KEYS)).optional(),
+});
+
+const BEST_COUNTY_CAVEAT = "Counties with fewer than 1,000 Black residents are not used as the best county.";
+const UNSUPPORTED = "calculate_gap works for the 10 Census and home-loan measures. Use get_measure for this one.";
+
+const caution = (value: EnvelopeValue): string => (value.reliability === "care" ? " (use with caution)" : "");
+
+/** With no row there is nothing to compare: say which of the three reasons it is. */
+function emptyHeadline(m: MeasureRef, place: Place, current: EnvelopeValue | undefined): string {
+  if (!current) return noFigure(m.title, place.name);
+  const subject = `${m.title} for Black residents in ${place.name}`;
+  return current.value === null
+    ? `${subject}: Not published for this place, so no gap can be calculated.`
+    : `No comparison figure is available for ${subject}.`;
+}
+
+function headlineFor(ds: Dataset, m: MeasureRef, place: Place, { current, rows }: Gap): string {
+  if (!current || rows.length === 0) return emptyHeadline(m, place, current);
+  const first = rows.find((row) => !row.entry.alreadyThere);
+  if (!first) {
+    const flagged = [current, ...rows.map((row) => row.target)].some((v) => v.reliability === "care");
+    return `Black residents in ${place.name} are already at or past every comparison rate for ${m.title}.`
+      + (flagged ? " Use with caution: a figure here carries that flag." : "");
+  }
+  const { entry, target } = first;
+  const goal = ds.measureById.get(m.id)?.goal;
+  if (entry.estimate !== null && goal) {
+    return `${place.name}: ${entry.estimateDisplay} ${goal} would bring the Black rate (${current.display}) `
+      + `to the target "${entry.label}" (${entry.display}).`;
+  }
+  return `${m.title} for Black residents in ${place.name} is ${current.display}${caution(current)}; `
+    + `the target "${entry.label}" is ${entry.display}${caution(target)}. ${entry.estimateDisplay}.`;
+}
+
+/** Says in plain words what a people count is, so it is not read as a published figure. */
+function methodNote(ds: Dataset, m: MeasureRef, current: EnvelopeValue, rows: GapRow[]): string[] {
+  if (rows.every((row) => row.entry.estimate === null)) return [];
+  const of = ds.measureById.get(m.id)?.of ?? "residents";
+  return [`Each people count is the base count (${current.base!.toLocaleString("en-US")} ${of}) times the `
+    + "difference between the two current rates, rounded to the nearest whole number. It is arithmetic on "
+    + "published figures, not a published figure."];
+}
+
+/** Each reason once; in the text it names its targets when it does not cover them all. */
+function reasons(rows: GapRow[]): Array<{ why: string; line: string }> {
+  return [...new Set(rows.flatMap((row) => row.why ?? []))].map((why) => {
+    const labels = rows.filter((row) => row.why === why).map((row) => row.entry.label);
+    return { why, line: labels.length === rows.length ? why : `${why} Applies to: ${labels.join("; ")}.` };
+  });
+}
+
+type Notes = { caveats: string[]; lines: string[] };
+
+/** `lines` is what the text prints and `caveats` what the envelope carries; they differ only in the reasons. */
+function notesFor(ds: Dataset, m: MeasureRef, { current, rows, skipped }: Gap, values: EnvelopeValue[]): Notes {
+  const why = reasons(rows);
+  const before = rows.length > 0 ? [GAP_NOTE, ...methodNote(ds, m, current!, rows), BEST_COUNTY_CAVEAT] : [];
+  const after = [
+    ...skipped,
+    ...(values.some((v) => v.reliability === "care") ? [CARE_CAVEAT] : []),
+    ...(values.some((v) => v.group === "all" || v.group === "white") ? [OTHER_GROUP_TABLE_CAVEAT] : []),
+  ];
+  return {
+    caveats: [...before, ...why.map((r) => r.why), ...after],
+    lines: [...before, ...why.map((r) => r.line), ...after],
+  };
+}
+
+function answer(
+  ds: Dataset, query: z.infer<typeof inputSchema>, m: MeasureRef, place: Place,
+): ToolOutput {
+  const gap = compareGap(ds, place, m, query.targets);
+  const { current, rows } = gap;
+  const values = current ? [current, ...rows.map((row) => row.target)] : [];
+  const headline = headlineFor(ds, m, place, gap);
+  const { caveats, lines } = notesFor(ds, m, gap, values);
+  const table = rows.length === 0 ? [] : [mdTable(
+    ["Target", "Their figure", "Gap"],
+    rows.map(({ entry }) => [entry.label, entry.display, entry.estimateDisplay]),
+  ), ""];
+  const figures = values.length === 0 ? [] : [figureTable(values), "", ...sourceLines(values)];
+  const text = [headline, "", ...table, ...figures, ...lines, dataLine(ds)].join("\n");
+  const envelope = {
+    ...baseEnvelope(ds, "gap-calculator", query), headline, values, caveats,
+    targets: rows.map((row) => row.entry),
+  };
+  return { text, envelope };
+}
+
+export const calculateGap: ToolDef<typeof inputSchema> = {
+  name: "calculate_gap",
+  title: "What would it take",
+  description: "Counts how many more Black residents or households would need to reach a target group's current "
+    + "rate, as a point-in-time figure, never a forecast. Works for the 10 Census and home-loan measures; income, "
+    + "loan denial and unreliable figures get the difference only. Pass measure and place ids or names. "
+    + SOURCE_DATA_NOTE,
+  inputSchema,
+  run(ds, query) {
+    const measure = resolveMeasure(ds, query.measure);
+    if (!measure.ok) {
+      return errorOutput(ds, query, `No measure matches ${echo(query.measure)}.`, measure.candidates);
+    }
+    if (measure.value.kind !== "place") return errorOutput(ds, query, UNSUPPORTED);
+    const wanted = query.place ?? "state";
+    const place = resolvePlace(ds, wanted);
+    if (!place.ok) return errorOutput(ds, query, `No place matches ${echo(wanted)}.`, place.candidates);
+    return answer(ds, query, measure.value, place.value);
+  },
+};

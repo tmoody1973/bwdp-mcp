@@ -1,0 +1,110 @@
+/**
+ * "What would it take": one place's Black-resident figure beside other groups' current figures.
+ * The only arithmetic is target minus current and, where allowed, base times that difference.
+ */
+import type { MeasureRef } from "../data/catalog.js";
+import type { Dataset, Place } from "../data/load.js";
+import { bestCounty, isBetter } from "./compare.js";
+import { NOT_AVAILABLE, num, usd } from "./format.js";
+import { valuesFor } from "./measures.js";
+import type { Envelope, EnvelopeValue, Group } from "./types.js";
+
+export const TARGET_KEYS = ["best_county", "state", "us", "everyone", "white"] as const;
+export type TargetKey = (typeof TARGET_KEYS)[number];
+export const GAP_NOTE = "This shows counts at a point in time. It is not a forecast.";
+
+type Target = NonNullable<Envelope["targets"]>[number];
+/** `why` says why a target that is not already there carries no people estimate. */
+export type GapRow = { target: EnvelopeValue; entry: Target; why?: string };
+export type Gap = { current?: EnvelopeValue; rows: GapRow[]; skipped: string[] };
+
+const NO_PEOPLE = "No people estimate is given: ";
+const WHY = {
+  usd: `${NO_PEOPLE}this measure is a dollar amount, not a count of people.`,
+  denial: `${NO_PEOPLE}the base counts loan applications, not people.`,
+  base: `${NO_PEOPLE}no base count is published.`,
+  care: `${NO_PEOPLE}one of the figures is marked use with caution.`,
+  margin: `${NO_PEOPLE}the source gives no usable margin of error for this figure.`,
+  direction: `${NO_PEOPLE}the data does not say which direction is better, so only the difference is shown.`,
+};
+
+type Found = { label: string; value?: EnvelopeValue; missing?: string };
+
+const NO_FIGURE = "no figure is published";
+
+function findTarget(ds: Dataset, place: Place, m: MeasureRef, key: TargetKey): Found {
+  const figure = (at: Place, group: Group) => valuesFor(ds, at, m, [group])[0];
+  const statewide = ds.placeById.get("state")!;
+  switch (key) {
+    case "best_county": {
+      const best = bestCounty(ds, m);
+      if (best) return { label: `Best county: ${best.place.name}`, value: best.value };
+      const missing = m.better === "" ? "the data does not say which direction is better"
+        : "no county has a reliable figure and at least 1,000 Black residents";
+      return { label: "Best county", missing };
+    }
+    case "state":
+      return place.id === "state"
+        ? { label: "Black residents statewide", missing: "this is the place itself" }
+        : { label: "Black residents statewide", value: figure(statewide, "black") };
+    case "us":
+      return { label: "Black residents nationwide", value: figure(statewide, "us") };
+    case "everyone":
+      return { label: `Everyone in ${place.name}`, value: figure(place, "all") };
+    case "white":
+      return { label: `White residents in ${place.name}`, value: figure(place, "white") };
+  }
+}
+
+/** First match wins. Both values are real numbers: the callers have dropped withheld ones. */
+function estimateFor(
+  m: MeasureRef, current: EnvelopeValue, target: EnvelopeValue,
+): Pick<Target, "estimate" | "estimateDisplay" | "alreadyThere"> & { why?: string } {
+  const now = current.value!;
+  const then = target.value!;
+  if (m.better !== "" && !isBetter(then, now, m.better)) {
+    return { estimate: null, estimateDisplay: "Already there", alreadyThere: true };
+  }
+  const difference = Math.abs(then - now);
+  const points = `Gap: ${(difference * 100).toFixed(1)} points`;
+  const none = (why: string, estimateDisplay = points) =>
+    ({ estimate: null, estimateDisplay, alreadyThere: false, why });
+  if (current.unit === "usd") return none(WHY.usd, `Gap in median income: ${usd(difference)}`);
+  if (m.better === "") return none(WHY.direction);
+  if (m.id === "denial") return none(WHY.denial);
+  if (current.base === null) return none(WHY.base);
+  if (current.reliability === "care" || target.reliability === "care") return none(WHY.care);
+  if (current.margin === null || current.margin === 0) return none(WHY.margin);
+  const estimate = Math.round(current.base * difference);
+  return { estimate, estimateDisplay: num(estimate), alreadyThere: false };
+}
+
+/** Rows come in the fixed target order; no targets means all. With no usable current figure there are none. */
+export function compareGap(
+  ds: Dataset, place: Place, m: MeasureRef, targets?: readonly TargetKey[],
+): Gap {
+  const current = valuesFor(ds, place, m, ["black"])[0];
+  const gap: Gap = { ...(current ? { current } : {}), rows: [], skipped: [] };
+  if (!current || current.value === null) return gap;
+  // The state is its own "statewide" figure: say so only when it was asked for by name.
+  const wanted = targets?.length ? TARGET_KEYS.filter((key) => targets.includes(key))
+    : TARGET_KEYS.filter((key) => key !== "state" || place.id !== "state");
+  const found = wanted.map((key) => findTarget(ds, place, m, key));
+  const rows = found.flatMap(({ label, value }): GapRow[] => {
+    if (!value || value.value === null) return [];
+    const { why, ...estimate } = estimateFor(m, current, value);
+    return [{ target: value, entry: { label, display: value.display, ...estimate }, ...(why ? { why } : {}) }];
+  });
+  const skipped = found.flatMap(({ label, value, missing }) => {
+    if (value && value.value !== null) return [];
+    const reason = missing ?? (value ? NOT_AVAILABLE : NO_FIGURE);
+    return [`${label}: ${reason}, so it is left out.`];
+  });
+  return { current, rows, skipped };
+}
+
+export function gapTargets(
+  ds: Dataset, place: Place, m: MeasureRef, targets?: TargetKey[],
+): NonNullable<Envelope["targets"]> {
+  return compareGap(ds, place, m, targets).rows.map((row) => row.entry);
+}
