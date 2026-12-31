@@ -3,7 +3,7 @@
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "pnpm check 1>&2 || exit 2" }
+          { "type": "command", "command": "[ -f package.json ] || exit 0; pnpm check 1>&2 || exit 2" }
         ]
       }
     ]
