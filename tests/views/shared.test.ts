@@ -46,6 +46,14 @@ test("the margin line sits on a band of page colour, so it shows where it crosse
   expect(chart({ margin: null }).querySelector(".casing")).toBeNull();
 });
 
+test("the statewide mark sits on the same kind of band", () => {
+  const svg = chart({ mark: { value: 0.345, label: "Wisconsin 34.5%" } });
+  const [casing, mark] = [svg.querySelector(".mark-casing")!, svg.querySelector(".mark")!];
+  expect(casing.nextElementSibling).toBe(mark);
+  for (const name of ["x1", "x2", "y1", "y2"]) expect(casing.getAttribute(name)).toBe(mark.getAttribute(name));
+  expect(chart().querySelector(".mark-casing")).toBeNull();
+});
+
 test("a null margin draws no margin line, and no mark without a statewide figure", () => {
   const svg = chart({ margin: null, marginText: "margin not published" });
   expect(svg.querySelectorAll(".margin, .mark")).toHaveLength(0);

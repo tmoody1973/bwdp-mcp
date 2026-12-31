@@ -33,6 +33,9 @@ export function bar({ label, value, max, margin, marginText, mark, display }: Ba
     const ends = { x1: at(value - margin), x2: at(value + margin), y1: 12, y2: 12 };
     svg.append(shape("line", { class: "casing", ...ends }), shape("line", { class: "margin", ...ends }));
   }
-  if (mark) svg.append(shape("line", { class: "mark", x1: at(mark.value), x2: at(mark.value), y1: 0, y2: 24 }));
+  if (mark) {
+    const ends = { x1: at(mark.value), x2: at(mark.value), y1: 0, y2: 24 };
+    svg.append(shape("line", { class: "mark-casing", ...ends }), shape("line", { class: "mark", ...ends }));
+  }
   return svg;
 }

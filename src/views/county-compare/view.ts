@@ -11,7 +11,11 @@ type Source = EnvelopeValue["source"];
 const INLINE_ROWS = 5;
 const ALL_COUNTIES = 72;
 const MIN_BLACK = 1000;
-const FLAG_COLUMN = 5;
+const BASE_COLUMN = 4;
+/** Columns a narrow screen drops, by position: their content moves under the county name. */
+const NARROW_DROPS: Record<number, string> = { 5: "flag-column", 6: "source-column" };
+/** The start of the tool's sentence about the caution tag; the panel shows the sentence, never its own. */
+const CARE_SENTENCE = 'Figures marked "use with caution"';
 const LOAD_FAILED = "Could not load that. The rows shown are unchanged.";
 const BASE_NOTE = "Base is the number of people the figure is measured on. "
   + "It is not the county's Black population, which decides whether a county is ranked.";
@@ -19,6 +23,9 @@ const DIFFERS = "Some figures here differ from the Census Bureau's data. See the
 
 /** Answers already asked to fill out, so a redraw or a failure does not ask again. */
 const filled = new WeakSet<Envelope>();
+/** Where a re-call stands, kept off the page: the host can redraw the panel while one is running. */
+const calls = new WeakMap<Envelope, "pending" | "failed">();
+const onScreen = new WeakMap<HTMLElement, Envelope>();
 
 type Panel = {
   env: Envelope; ctx: ViewCtx; rows: Row[]; byPlace: ReadonlyMap<string, EnvelopeValue>;
@@ -60,16 +67,31 @@ const ask = (p: Panel, work: Promise<void>): void => {
   work.catch(() => { p.status.textContent = "The chat app did not accept that."; });
 };
 
+/** Writes a re-call's state onto whatever is drawn now. */
+function showCall(root: HTMLElement, env: Envelope): void {
+  const state = calls.get(env);
+  const status = root.querySelector(".status");
+  if (state && status) status.textContent = state === "pending" ? "Loading" : LOAD_FAILED;
+  // aria-disabled, not disabled: a disabled button drops the keyboard focus.
+  for (const b of root.querySelectorAll(".controls button")) {
+    if (state === "pending") b.setAttribute("aria-disabled", "true");
+    else b.removeAttribute("aria-disabled");
+  }
+}
+
 /** Calls the tool again with the same query and one thing changed. */
 function recall(p: Panel, root: HTMLElement, change: Record<string, unknown>): void {
-  const switches = [...root.querySelectorAll<HTMLButtonElement>(".controls button")];
-  const disable = (on: boolean) => switches.forEach((b) => { b.disabled = on; });
-  disable(true);
-  p.status.textContent = "Loading";
-  p.ctx.callTool({ ...p.env.query, limit: ALL_COUNTIES, ...change }).then(p.ctx.show).catch(() => {
-    disable(false);
-    p.status.textContent = LOAD_FAILED;
-  });
+  const { env, ctx } = p;
+  if (calls.get(env) === "pending") return;
+  const settle = (state: "pending" | "failed") => {
+    calls.set(env, state);
+    if (onScreen.get(root) === env) showCall(root, env);
+  };
+  settle("pending");
+  ctx.callTool({ ...env.query, limit: ALL_COUNTIES, ...change }).then((next) => {
+    calls.delete(env);
+    if (onScreen.get(root) === env) ctx.show(next);
+  }).catch(() => settle("failed"));
 }
 
 function heading(p: Panel): HTMLElement[] {
@@ -143,13 +165,28 @@ function heldBox(p: Panel): HTMLElement {
   const reasons = counts.filter(([status, n]) => status !== "Ranked" && n > 0).map(([status, n]) => leftOut(status, n));
   // Asked for counties under the site's minimum: the warning comes with them.
   const small = p.ctx.displayMode === "inline" ? p.env.caveats.filter((c) => c.includes("are included because")) : [];
-  return el("p", { class: "held" }, el("strong", { text: lead }), ["", ...reasons, ...small].join(" "));
+  // Inline draws only the first few ranked rows: say which end of the ranking they are.
+  const which = p.ctx.displayMode === "inline" && p.rows.length > 0
+    ? [`Showing the ${p.rows.length} ${order(p) === "asc" ? "lowest" : "highest"}.`] : [];
+  return el("p", { class: "held" }, el("strong", { text: lead }), ["", ...which, ...reasons, ...small].join(" "));
 }
 
-function openButton(p: Panel, source: Source): HTMLElement[] {
-  if (!p.ctx.canOpen || !source.url.startsWith("https:")) return [];
-  return [button("open table", () => ask(p, p.ctx.open(source.url)), { class: "link", "data-key": source.url })];
+/** The tool's own sentence about the tag, under rows that carry it: a tooltip cannot be reached by touch. */
+function careLine(p: Panel): HTMLElement[] {
+  const sentence = p.env.caveats.find((c) => c.startsWith(CARE_SENTENCE));
+  return sentence && p.rows.some((r) => r.reliability === "care") ? [el("p", { class: "care", text: sentence })] : [];
 }
+
+function openButton(p: Panel, source: Source, key = source.url): HTMLElement[] {
+  if (!p.ctx.canOpen || !source.url.startsWith("https:")) return [];
+  return [button("open table", () => ask(p, p.ctx.open(source.url)), { class: "link", "data-key": key })];
+}
+
+const dropped = (p: Panel, column: number): Props => {
+  const empty = column === BASE_COLUMN && p.rows.every((r) => r.base === null);
+  const name = empty ? "empty-column" : NARROW_DROPS[column];
+  return name ? { class: name } : {};
+};
 
 function table(p: Panel): HTMLElement {
   const heads = ["Rank", "County", "Figure", "Margin", "Base", "Flag", ...(p.mixed ? ["Source"] : [])];
@@ -159,31 +196,33 @@ function table(p: Panel): HTMLElement {
     // Built twice: in its own column, and under the name where a narrow screen drops that column.
     const flag = () => (r.excludedReason === undefined ? caution(r) : withheld ? [] : [r.excludedReason]);
     const flags = flag();
+    const from = (key?: string) => (p.mixed && value && !withheld
+      ? [sourceName(value.source), ...openButton(p, value.source, key)] : []);
+    const flagged = flags.length > 0 ? [el("span", {}, ...flag())] : [];
+    const sourced = from(`narrow ${value?.source.url}`);
+    const under = [...flagged, ...(sourced.length > 0 ? [el("span", {}, ...sourced)] : [])];
     const cells: Array<Array<Node | string>> = [
       [r.rank === null ? "" : String(r.rank)],
-      [r.placeName, ...(flags.length > 0 ? [el("span", { class: "narrow" }, ...flag())] : [])],
+      [r.placeName, ...(under.length > 0 ? [el("span", { class: "narrow" }, ...under)] : [])],
       [withheld ? NOT_AVAILABLE : r.display],
       [withheld || !value ? "" : marginText(r.margin, value)],
       [r.base === null ? "" : num(r.base)],
       flags,
-      ...(p.mixed ? [value && !withheld ? [sourceName(value.source), ...openButton(p, value.source)] : []] : []),
+      ...(p.mixed ? [from()] : []),
     ];
     return el("tr", {}, ...cells.map((content, i) =>
       (i === 1 ? el("th", { scope: "row" }, ...content)
-        : el("td", i === FLAG_COLUMN ? { class: "flag-column" } : {}, ...content))));
+        : el("td", dropped(p, i), ...content))));
   });
-  return el("div", { class: "table" }, el("table", {},
+  return el("div", { class: "table" }, el("table", { "aria-label": `${p.title}, by county` },
     el("thead", {}, el("tr", {}, ...heads.map((head, i) =>
-      el("th", { scope: "col", text: head, ...(i === FLAG_COLUMN ? { class: "flag-column" } : {}) })))),
+      el("th", { scope: "col", text: head, ...dropped(p, i) })))),
     el("tbody", {}, ...body)));
 }
 
-/** Which way the rows run: what was asked, else read off the ranked rows. */
-function order(p: Panel): "asc" | "desc" {
-  if (p.env.query.sort === "asc" || p.env.query.sort === "desc") return p.env.query.sort;
-  const ranked = p.env.rankings!.filter((r) => r.rank !== null);
-  return (ranked[0]?.value ?? 0) <= (ranked.at(-1)?.value ?? 0) ? "asc" : "desc";
-}
+/** Which way the rows run, as the tool's count line states it. */
+const order = (p: Panel): "asc" | "desc" =>
+  (p.env.caveats[0]?.includes("Ranked highest figure first") ? "desc" : "asc");
 
 function controls(p: Panel, root: HTMLElement): HTMLElement {
   const toggle = (label: string, on: boolean, change: Record<string, unknown>) =>
@@ -239,9 +278,9 @@ function sourceLine(p: Panel): HTMLElement[] {
 const footer = (p: Panel): HTMLElement =>
   el("footer", { class: "foot" }, ...checkedLine(p), ...sourceLine(p), el("p", { text: p.env.unofficial }));
 
-/** The count line is for the written answer; the rest explain the table. */
+/** The count line is for the written answer, and the "* " legend explains a mark only its table uses. */
 const notes = (p: Panel): HTMLElement =>
-  el("ul", { class: "notes" }, ...p.env.caveats.slice(1).map((text) => el("li", { text })));
+  el("ul", { class: "notes" }, ...p.env.caveats.slice(1).filter((c) => !c.startsWith("* ")).map((text) => el("li", { text })));
 
 function body(p: Panel, root: HTMLElement): HTMLElement[] {
   if (p.ctx.displayMode === "fullscreen") {
@@ -249,7 +288,7 @@ function body(p: Panel, root: HTMLElement): HTMLElement[] {
       el("p", { class: "base-note", text: BASE_NOTE }), heldBox(p), notes(p), actions(p)];
   }
   const drawn = p.rows.length > 0 ? [legend(p), barRows(p)] : [];
-  return [...drawn, heldBox(p), actions(p), p.status];
+  return [...drawn, ...careLine(p), heldBox(p), actions(p), p.status];
 }
 
 export function render(root: HTMLElement, env: Envelope, ctx: ViewCtx): void {
@@ -258,6 +297,8 @@ export function render(root: HTMLElement, env: Envelope, ctx: ViewCtx): void {
   const p = panel(env, ctx);
   const focused = (document.activeElement as HTMLElement | null)?.dataset.key;
   root.replaceChildren(el("div", { class: "card" }, ...heading(p), ...body(p, root), footer(p)));
+  onScreen.set(root, env);
+  showCall(root, env);
   if (focused) [...root.querySelectorAll("button")].find((b) => b.dataset.key === focused)?.focus();
 
   const short = env.rankings.length < (env.tables?.[0]?.rows ?? []).reduce((sum, [, n]) => sum + Number(n), 0);

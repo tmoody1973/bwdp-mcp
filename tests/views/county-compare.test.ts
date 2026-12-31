@@ -61,7 +61,7 @@ test("child poverty inline: five bars, Dane first, Brown flagged, what was left 
     .toBe("Dane County: 21.9%, margin of error ±5.0%. Wisconsin 34.5%");
   expect(all(".row .mark")).toHaveLength(5);
   expect(root.querySelector(".held")!.textContent).toBe("9 of 72 counties are ranked. "
-    + "62 have no published figure for this measure. 1 has fewer than 1,000 Black residents.");
+    + "Showing the 5 lowest. 62 have no published figure for this measure. 1 has fewer than 1,000 Black residents.");
   expect(text()).toContain("Wisconsin, 34.5%");
   expect(text()).toContain("Unofficial");
   expect(text()).toContain("Source: Census Bureau, American Community Survey, table B17020B");
@@ -226,6 +226,82 @@ test("markup in a place name is text", () => {
   draw(env);
   expect(all("img")).toHaveLength(0);
   expect(text()).toContain('<img src=x onerror="x()"> & Co');
+});
+
+const CARE = 'Figures marked "use with caution" carry the site\'s own reliability flag.';
+
+test("inline, a shown caution tag is explained in the tool's own words, and only then", () => {
+  const env = childPoverty();
+  draw(env);
+  expect(root.querySelector(".care")!.textContent).toBe(CARE);
+  draw({ ...env, caveats: env.caveats.filter((c) => c !== CARE) });
+  expect(root.querySelector(".care")).toBeNull();
+  draw(run({ measure: "childpov", limit: 1 }));
+  expect(root.querySelector(".care")).toBeNull();
+});
+
+test("inline says which rows these are, from the order the tool used", () => {
+  draw(run({ measure: "childpov", sort: "desc" }));
+  expect(text()).toContain("Showing the 5 highest.");
+  draw(run({ measure: "childpov", limit: 2 }));
+  expect(text()).toContain("Showing the 2 lowest.");
+  draw(run({ measure: "childpov", sort: "desc", limit: 1 }));
+  expect(text()).toContain("Showing the 1 highest.");
+  draw(run({ measure: NO_COUNTY }));
+  expect(text()).not.toContain("Showing the");
+});
+
+test("full screen leaves out the asterisk note, and names the table", () => {
+  draw(run({ measure: "childpov", limit: 72 }), { displayMode: "fullscreen" });
+  expect(all(".notes li").map((li) => li.textContent)).not.toContain("* Use with caution.");
+  expect(root.querySelector("table")!.getAttribute("aria-label")).toBe("Child poverty rate, by county");
+});
+
+test("on a narrow screen the source and its link sit under the county name", () => {
+  const env = run({ measure: "p:babies-born-at-a-low-weight", limit: 72 });
+  const made = draw(env, { displayMode: "fullscreen" });
+  const first = all("tbody tr")[0]!.querySelector<HTMLElement>("th .narrow")!;
+  expect(first.textContent).toContain("County Health Rankings, 2025 Wisconsin workbook, 2017-2023");
+  first.querySelector("button")!.click();
+  expect(made.open).toHaveBeenCalledWith(expect.stringMatching(/^https:/));
+  expect(all("thead th").at(-1)!.className).toBe("source-column");
+});
+
+test("a Base column with nothing in it is one a narrow screen can drop", () => {
+  draw(run({ measure: "p:babies-born-at-a-low-weight", limit: 72 }), { displayMode: "fullscreen" });
+  expect(all("thead th")[4]!.className).toBe("empty-column");
+  draw(run({ measure: "childpov", limit: 72 }), { displayMode: "fullscreen" });
+  expect(all("thead th")[4]!.className).toBe("");
+});
+
+test("a redraw during a call keeps it pending, and a later failure still shows", async () => {
+  let fail = () => {};
+  const callTool = vi.fn(() => new Promise<Envelope>((_resolve, reject) => { fail = () => reject(new Error("429")); }));
+  const env = run({ measure: "childpov", limit: 72 });
+  draw(env, { displayMode: "fullscreen", callTool });
+  press("Only reliable");
+  draw(env, { displayMode: "fullscreen", callTool });
+  expect(root.querySelector(".status")!.textContent).toBe("Loading");
+  expect(all('.controls button[aria-disabled="true"]')).toHaveLength(4);
+  press("Highest first");
+  expect(callTool).toHaveBeenCalledOnce();
+  fail();
+  await vi.waitFor(() => expect(root.querySelector(".status")!.textContent).toContain("Could not load that."));
+  expect(all("[aria-disabled]")).toHaveLength(0);
+});
+
+test("a switch keeps the keyboard focus while loading, after a redraw and after a failure", async () => {
+  const callTool = vi.fn(async () => { throw new Error("429"); });
+  const env = run({ measure: "childpov", limit: 72 });
+  draw(env, { displayMode: "fullscreen", callTool });
+  const focusOn = () => (document.activeElement as HTMLElement).textContent;
+  all("button").find((b) => b.textContent === "Only reliable")!.focus();
+  press("Only reliable");
+  expect(all("button[disabled]")).toHaveLength(0);
+  await vi.waitFor(() => expect(text()).toContain("Could not load that."));
+  expect(focusOn()).toBe("Only reliable");
+  draw(env, { displayMode: "fullscreen", callTool });
+  expect(focusOn()).toBe("Only reliable");
 });
 
 test("the skeleton says it is loading", () => {
