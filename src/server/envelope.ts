@@ -1,5 +1,6 @@
 /** Shared helpers every tool uses to assemble its text answer and Envelope. */
-import type { Cell, Envelope, EnvelopeValue, ToolOutput } from "../core/types.js";
+import { formatValue, num } from "../core/format.js";
+import type { Cell, Envelope, EnvelopeValue, Group, ToolOutput, Unit } from "../core/types.js";
 import type { Dataset } from "../data/load.js";
 import { UNOFFICIAL } from "../data/schema.js";
 
@@ -89,6 +90,27 @@ function cellText(cell: Cell): string {
 export function mdTable(heads: string[], rows: Cell[][]): string {
   const line = (cells: Cell[]) => `| ${cells.map(cellText).join(" | ")} |`;
   return [line(heads), `|${heads.map(() => "---").join("|")}|`, ...rows.map(line)].join("\n");
+}
+
+export const GROUP_LABELS: Record<Group, string> = {
+  black: "Black residents", prior: "Black residents (prior)", all: "everyone", hispanic: "Hispanic residents",
+  asian: "Asian residents", white: "White residents", us: "Black residents nationwide",
+};
+
+const RELIABILITY = { ok: "ok", care: "use with caution", low: "not published" } as const;
+
+export const formatMargin = (margin: number | null, unit: Unit): string =>
+  margin === null ? "not published" : formatValue(margin, unit);
+
+/** The one table of figures, shared by every tool that lists values. */
+export function figureTable(values: EnvelopeValue[]): string {
+  return mdTable(
+    ["Place", "Measure", "Group", "Figure", "Margin", "Base", "Reliability", "Period"],
+    values.map((v) => [
+      v.placeName, v.measureTitle, GROUP_LABELS[v.group], v.display, formatMargin(v.margin, v.unit),
+      v.base === null ? "not published" : num(v.base), RELIABILITY[v.reliability], v.source.period,
+    ]),
+  );
 }
 
 export function errorOutput(

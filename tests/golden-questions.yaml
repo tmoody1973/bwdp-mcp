@@ -4,3 +4,89 @@
   args: {}
   expect:
     headlineIncludes: "21 topics, 91 measures, 73 places"
+- id: gq-01
+  q: What share of Black households in Wisconsin own their home?
+  tool: get_measure
+  args: { measures: ["own"], places: ["state"] }
+  expect:
+    values:
+      - { measure: "own", place: "state", group: black, display: "27.3%" }
+      - { measure: "own", place: "state", group: prior, display: "25.5%" }
+      - { measure: "own", place: "state", group: white, display: "72.7%" }
+- id: gq-02
+  q: What is the Black homeownership rate in Milwaukee County?
+  tool: get_measure
+  args: { measures: ["own"], places: ["079"] }
+  expect:
+    values:
+      - { measure: "own", place: "079", group: black, display: "27.9%" }
+- id: gq-06
+  q: How many Black adults in Wisconsin have a bachelor's degree?
+  tool: get_measure
+  args: { measures: ["bachelors"], places: ["state"] }
+  expect:
+    values:
+      - { measure: "bachelors", place: "state", group: black, display: "16.7%" }
+      - { measure: "bachelors", place: "state", group: white, display: "34.9%" }
+      - { measure: "bachelors", place: "state", group: us, display: "25.4%" }
+- id: gq-09
+  q: How many Black children in Wisconsin live in poverty?
+  tool: get_measure
+  args: { measures: ["childpov"], places: ["state"] }
+  expect:
+    values:
+      - { measure: "childpov", place: "state", group: black, display: "34.5%" }
+      - { measure: "childpov", place: "state", group: prior, display: "41.0%" }
+- id: gq-10
+  q: What is Black child poverty in Milwaukee County?
+  tool: get_measure
+  args: { measures: ["childpov"], places: ["079"] }
+  expect:
+    textIncludes: ["73,160"]
+    values:
+      - { measure: "childpov", place: "079", group: black, display: "37.3%" }
+- id: gq-12
+  q: How often are Black home loan applicants denied?
+  tool: get_measure
+  args: { measures: ["denial"], places: ["state"] }
+  expect:
+    values:
+      - { measure: "denial", place: "state", group: black, display: "36.8%" }
+      - { measure: "denial", place: "state", group: prior, display: "28.5%" }
+- id: gq-14
+  q: How many Black third graders in Milwaukee County read at grade level?
+  tool: get_measure
+  args: { measures: ["p:third-graders-who-read-at-grade-level"], places: ["079"] }
+  expect:
+    values:
+      - { measure: "p:third-graders-who-read-at-grade-level", place: "079", group: black, display: "17.8%", period: "2025-26" }
+      - { measure: "p:third-graders-who-read-at-grade-level", place: "079", group: white, display: "67.4%", period: "2025-26" }
+- id: gq-15
+  q: What is the median Black household income in Wisconsin?
+  tool: get_measure
+  args: { measures: ["income"], places: ["state"] }
+  expect:
+    values:
+      - { measure: "income", place: "state", group: black, display: "$43,296" }
+- id: gq-18
+  q: What is the homeownership rate in Milwakee?
+  tool: get_measure
+  args: { measures: ["own"], places: ["Milwakee"] }
+  expect:
+    isError: true
+    textIncludes: ["Milwaukee County"]
+- id: gq-get-none
+  q: How many third graders read at grade level in Adams County?
+  tool: get_measure
+  args: { measures: ["p:third-graders-who-read-at-grade-level"], places: ["001"] }
+  expect:
+    headlineIncludes: "No figure is published for Third graders who read at grade level in Adams County."
+    textIncludes: ["copied from the site on"]
+- id: gq-get-withheld
+  q: What is the Black homeownership rate in Adams County?
+  tool: get_measure
+  args: { measures: ["own"], places: ["001"] }
+  expect:
+    headlineIncludes: "Adams County: Not published for this place"
+    values:
+      - { measure: "own", place: "001", group: black, display: "Not published for this place" }
