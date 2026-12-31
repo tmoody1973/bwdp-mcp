@@ -68,7 +68,7 @@ export const listCatalog: ToolDef<typeof inputSchema> = {
     const headline = `${counts.topics} topics, ${counts.measures} measures, ${counts.places} places `
       + `(Wisconsin and its ${counts.places - 1} counties).`;
     const { any, anyYear, anyLink } = ds.bwdp.more;
-    const residents = `Wisconsin has ${num(any)} Black residents, counting those who are also another race `
+    const residents = `Wisconsin has ${num(any)} Black residents, ${ds.bwdp.pageNotes.countingOtherRaces} `
       + `(Census Bureau, ${anyYear}). ${anyLink}`;
     const tables = [topicTable(ds, all), measureTable(shown), placeTable(ds)];
 
