@@ -15,3 +15,7 @@ data/raw
 /infra/Caddyfile
 /infra/deploy.sh
 /infra/.env.example
+
+# agent working files
+.claude/worktrees/
+.superpowers/
