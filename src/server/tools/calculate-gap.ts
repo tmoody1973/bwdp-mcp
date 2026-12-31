@@ -1,13 +1,14 @@
 /** calculate_gap: how far the Black-resident figure is from other groups' current figures. Never a forecast. */
 import { z } from "zod";
 import { compareGap, GAP_NOTE, TARGET_KEYS, type Gap, type GapRow } from "../../core/gap.js";
-import { noFigure } from "../../core/format.js";
+import { noFigure, points } from "../../core/format.js";
 import { OTHER_GROUP_TABLE_CAVEAT } from "../../core/measures.js";
 import type { EnvelopeValue, ToolOutput } from "../../core/types.js";
 import { resolveMeasure, resolvePlace, type MeasureRef } from "../../data/catalog.js";
 import type { Dataset, Place } from "../../data/load.js";
 import {
-  baseEnvelope, CARE_CAVEAT, dataLine, echo, errorOutput, figureTable, mdTable, SOURCE_DATA_NOTE, sourceLines,
+  baseEnvelope, CARE_CAVEAT, dataLine, echo, errorOutput, figureTable, formatMargin, mdTable,
+  SOURCE_DATA_NOTE, sourceLines,
 } from "../envelope.js";
 import type { ToolDef } from "./tool-def.js";
 
@@ -21,6 +22,10 @@ const BEST_COUNTY_CAVEAT = "Counties with fewer than 1,000 Black residents are n
 const UNSUPPORTED = "calculate_gap works for the 10 Census and home-loan measures. Use get_measure for this one.";
 
 const caution = (value: EnvelopeValue): string => (value.reliability === "care" ? " (use with caution)" : "");
+
+/** A rate's margin is in percentage points; other units print as they do in the figures table. */
+const marginText = ({ margin, unit }: EnvelopeValue): string =>
+  margin !== null && unit === "rate" ? points(margin).replace(/^\+/, "") : formatMargin(margin, unit);
 
 /** With no row there is nothing to compare: say which of the three reasons it is. */
 function emptyHeadline(m: MeasureRef, place: Place, current: EnvelopeValue | undefined): string {
@@ -36,17 +41,18 @@ function headlineFor(ds: Dataset, m: MeasureRef, place: Place, { current, rows }
   const first = rows.find((row) => !row.entry.alreadyThere);
   if (!first) {
     const flagged = [current, ...rows.map((row) => row.target)].some((v) => v.reliability === "care");
-    return `Black residents in ${place.name} are already at or past every comparison rate for ${m.title}.`
+    return `Black residents in ${place.name} are already at or past every comparison figure shown for ${m.title}.`
       + (flagged ? " Use with caution: a figure here carries that flag." : "");
   }
   const { entry, target } = first;
   const goal = ds.measureById.get(m.id)?.goal;
   if (entry.estimate !== null && goal) {
     return `${place.name}: ${entry.estimateDisplay} ${goal} would bring the Black rate (${current.display}) `
-      + `to the target "${entry.label}" (${entry.display}).`;
+      + `to the target "${entry.label}" (${entry.display}, margin of error ${marginText(target)}).`;
   }
   return `${m.title} for Black residents in ${place.name} is ${current.display}${caution(current)}; `
-    + `the target "${entry.label}" is ${entry.display}${caution(target)}. ${entry.estimateDisplay}.`;
+    + `the target "${entry.label}" is ${entry.display} (margin of error ${marginText(target)}`
+    + `${target.reliability === "care" ? ", use with caution" : ""}). ${entry.estimateDisplay}.`;
 }
 
 /** Says in plain words what a people count is, so it is not read as a published figure. */
@@ -83,6 +89,20 @@ function notesFor(ds: Dataset, m: MeasureRef, { current, rows, skipped }: Gap, v
   };
 }
 
+function targetsTable(rows: GapRow[]): string[] {
+  if (rows.length === 0) return [];
+  return [mdTable(
+    ["Target", "Their figure", "Margin", "Gap"],
+    rows.map(({ entry, target }) => [entry.label, entry.display, marginText(target), entry.estimateDisplay]),
+  ), ""];
+}
+
+/** The best county can share a source number with the state, whose link is the one printed: give its own. */
+function bestCountyLink(rows: GapRow[]): string[] {
+  const best = rows.find((row) => row.entry.label.startsWith("Best county: "));
+  return best ? [`Best county source page: ${best.target.source.url}`] : [];
+}
+
 function answer(
   ds: Dataset, query: z.infer<typeof inputSchema>, m: MeasureRef, place: Place,
 ): ToolOutput {
@@ -91,12 +111,9 @@ function answer(
   const values = current ? [current, ...rows.map((row) => row.target)] : [];
   const headline = headlineFor(ds, m, place, gap);
   const { caveats, lines } = notesFor(ds, m, gap, values);
-  const table = rows.length === 0 ? [] : [mdTable(
-    ["Target", "Their figure", "Gap"],
-    rows.map(({ entry }) => [entry.label, entry.display, entry.estimateDisplay]),
-  ), ""];
-  const figures = values.length === 0 ? [] : [figureTable(values), "", ...sourceLines(values)];
-  const text = [headline, "", ...table, ...figures, ...lines, dataLine(ds)].join("\n");
+  const figures = values.length === 0 ? []
+    : [figureTable(values), "", ...sourceLines(values), ...bestCountyLink(rows)];
+  const text = [headline, "", ...targetsTable(rows), ...figures, ...lines, dataLine(ds)].join("\n");
   const envelope = {
     ...baseEnvelope(ds, "gap-calculator", query), headline, values, caveats,
     targets: rows.map((row) => row.entry),
@@ -109,7 +126,7 @@ export const calculateGap: ToolDef<typeof inputSchema> = {
   title: "What would it take",
   description: "Counts how many more Black residents or households would need to reach a target group's current "
     + "rate, as a point-in-time figure, never a forecast. Works for the 10 Census and home-loan measures; income, "
-    + "loan denial and unreliable figures get the difference only. Pass measure and place ids or names. "
+    + "loan denial, broadband, unreliable figures and differences within the margin of error get the difference only. Pass measure and place ids or names. "
     + SOURCE_DATA_NOTE,
   inputSchema,
   run(ds, query) {

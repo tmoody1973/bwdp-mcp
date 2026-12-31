@@ -21,9 +21,10 @@ test("tool refuses a forecast-shaped argument", () => {
 test("text carries the not-a-forecast note, the method and the sources", () => {
   const o = run({ measure: "own", targets: ["white"] });
   expect(o.text.split("\n")[0]).toBe("Wisconsin: 60,900 more Black households owning a home would bring "
-    + 'the Black rate (27.3%) to the target "White residents in Wisconsin" (72.7%).');
+    + 'the Black rate (27.3%) to the target "White residents in Wisconsin" (72.7%, margin of error 0.3 points).');
   expect(o.envelope.headline).toBe(o.text.split("\n")[0]);
-  expect(o.text).toContain("| Target | Their figure | Gap |");
+  expect(o.text).toContain("| Target | Their figure | Margin | Gap |");
+  expect(o.text).toContain("| White residents in Wisconsin | 72.7% | 0.3 points | 60,900 |");
   expect(o.text).toContain(GAP_NOTE);
   expect(o.text.split(METHOD)).toHaveLength(2);
   expect(o.text).toContain("[1] Source: ");
@@ -58,10 +59,41 @@ test("the best county is named and cited as itself", () => {
 });
 
 test("every target already there", () => {
-  const o = run({ measure: "childpov", place: "025", targets: ["best_county"] });
-  expect(o.envelope.headline)
-    .toBe("Black residents in Dane County are already at or past every comparison rate for Child poverty rate.");
+  const o = run({ measure: "own", place: "053", targets: ["best_county"] });
+  expect(o.envelope.headline).toBe(
+    "Black residents in Jackson County are already at or past every comparison figure shown for Homeownership rate.");
   expect(o.text).not.toContain(METHOD);
+});
+
+test("a place that is its own best county says so", () => {
+  const o = run({ measure: "childpov", place: "025", targets: ["best_county"] });
+  expect(o.text).toContain("Best county: this is the place itself.");
+  expect(o.text).not.toContain("Already there");
+  expect(o.envelope.targets).toEqual([]);
+});
+
+test("a best-county headline shows the margin, and its own source page is linked", () => {
+  const o = run({ measure: "own" });
+  expect(o.envelope.headline)
+    .toContain('"Best county: Ozaukee County" (47.8%, margin of error 10.4 points).');
+  const best = o.envelope.values[1]!;
+  expect(best.source.url).toContain("050XX00US55089");
+  expect(o.text).toContain(`Best county source page: ${best.source.url}`);
+});
+
+test("a dollar target shows its margin in dollars", () => {
+  const o = run({ measure: "income", targets: ["white"] });
+  expect(o.envelope.headline).toContain("is $81,064 (margin of error $432).");
+});
+
+test("no nobroadband answer counts anyone or calls the base households", () => {
+  for (const place of ds.bwdp.places) {
+    const o = run({ measure: "nobroadband", place: place.id });
+    const rest = o.text.replace(/No people estimate is given: the site labels[^\n]*/g, "");
+    expect(rest).not.toMatch(/households/i);
+    expect(rest).not.toContain(METHOD);
+    expect((o.envelope.targets ?? []).every((t) => t.estimate === null)).toBe(true);
+  }
 });
 
 test("a care figure is flagged and counts nobody", () => {

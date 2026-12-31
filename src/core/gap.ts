@@ -4,6 +4,7 @@
  */
 import type { MeasureRef } from "../data/catalog.js";
 import type { Dataset, Place } from "../data/load.js";
+import { testChange } from "./change.js";
 import { bestCounty, isBetter } from "./compare.js";
 import { NOT_AVAILABLE, num, usd } from "./format.js";
 import { valuesFor } from "./measures.js";
@@ -24,11 +25,15 @@ const WHY = {
   denial: `${NO_PEOPLE}the base counts loan applications, not people.`,
   base: `${NO_PEOPLE}no base count is published.`,
   care: `${NO_PEOPLE}one of the figures is marked use with caution.`,
-  margin: `${NO_PEOPLE}the source gives no usable margin of error for this figure.`,
+  broadband: `${NO_PEOPLE}the site labels this measure's base as households, but the published base count `
+    + "does not match the number of Black households.",
+  within: `${NO_PEOPLE}the difference is within the margin of error.`,
+  margin: `${NO_PEOPLE}the source gives no usable margin of error for one of the figures.`,
   direction: `${NO_PEOPLE}the data does not say which direction is better, so only the difference is shown.`,
 };
 
-type Found = { label: string; value?: EnvelopeValue; missing?: string };
+/** `line`, when set, is the whole sentence printed for a skipped target. */
+type Found = { label: string; value?: EnvelopeValue; missing?: string; line?: string };
 
 const NO_FIGURE = "no figure is published";
 
@@ -38,6 +43,7 @@ function findTarget(ds: Dataset, place: Place, m: MeasureRef, key: TargetKey): F
   switch (key) {
     case "best_county": {
       const best = bestCounty(ds, m);
+      if (best?.place.id === place.id) return { label: "Best county", line: "Best county: this is the place itself." };
       if (best) return { label: `Best county: ${best.place.name}`, value: best.value };
       const missing = m.better === "" ? "the data does not say which direction is better"
         : "no county has a reliable figure and at least 1,000 Black residents";
@@ -72,9 +78,13 @@ function estimateFor(
   if (current.unit === "usd") return none(WHY.usd, `Gap in median income: ${usd(difference)}`);
   if (m.better === "") return none(WHY.direction);
   if (m.id === "denial") return none(WHY.denial);
+  if (m.id === "nobroadband") return none(WHY.broadband);
   if (current.base === null) return none(WHY.base);
   if (current.reliability === "care" || target.reliability === "care") return none(WHY.care);
-  if (current.margin === null || current.margin === 0) return none(WHY.margin);
+  // The same test as a change over time: null when a margin is missing or zero.
+  const { significant } = testChange({ v: then, m: target.margin }, { v: now, m: current.margin });
+  if (significant === null) return none(WHY.margin);
+  if (!significant) return none(WHY.within);
   const estimate = Math.round(current.base * difference);
   return { estimate, estimateDisplay: num(estimate), alreadyThere: false };
 }
@@ -95,8 +105,9 @@ export function compareGap(
     const { why, ...estimate } = estimateFor(m, current, value);
     return [{ target: value, entry: { label, display: value.display, ...estimate }, ...(why ? { why } : {}) }];
   });
-  const skipped = found.flatMap(({ label, value, missing }) => {
+  const skipped = found.flatMap(({ label, value, missing, line }) => {
     if (value && value.value !== null) return [];
+    if (line) return [line];
     const reason = missing ?? (value ? NOT_AVAILABLE : NO_FIGURE);
     return [`${label}: ${reason}, so it is left out.`];
   });

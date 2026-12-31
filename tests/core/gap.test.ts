@@ -9,7 +9,10 @@ const ref = (s: string) => { const r = resolveMeasure(ds, s); if (!r.ok) throw n
 const t = (m: string, k: TargetKey) => gapTargets(ds, state, ref(m), [k])[0]!;
 
 const CARE_WHY = "No people estimate is given: one of the figures is marked use with caution.";
-const MARGIN_WHY = "No people estimate is given: the source gives no usable margin of error for this figure.";
+const MARGIN_WHY = "No people estimate is given: the source gives no usable margin of error for one of the figures.";
+const WITHIN_WHY = "No people estimate is given: the difference is within the margin of error.";
+const BROADBAND_WHY = "No people estimate is given: the site labels this measure's base as households, "
+  + "but the published base count does not match the number of Black households.";
 
 /** The state record with the own-rate current figure changed, for cases the real data does not hold. */
 const stateWith = (patch: Partial<Place["m"][string]["b"]>): Place =>
@@ -36,9 +39,30 @@ test("targets keep the fixed order whatever order was asked", () => {
 });
 
 test("a target that is worse is already there", () => {
-  const all = gapTargets(ds, ds.placeById.get("025")!, ref("childpov"));
-  expect(all.find((x) => x.label.startsWith("Best county")))
+  const all = gapTargets(ds, ds.placeById.get("053")!, ref("own"));
+  expect(all.find((x) => x.label === "Best county: Ozaukee County"))
     .toMatchObject({ estimate: null, alreadyThere: true, estimateDisplay: "Already there" });
+});
+
+test("a place that is its own best county is not compared with itself", () => {
+  const gap = compareGap(ds, ds.placeById.get("025")!, ref("childpov"), ["best_county"]);
+  expect(gap.rows).toEqual([]);
+  expect(gap.skipped).toEqual(["Best county: this is the place itself."]);
+});
+
+test("nobroadband never gives a people count", () => {
+  const rows = compareGap(ds, state, ref("nobroadband")).rows.filter((row) => !row.entry.alreadyThere);
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    expect(row.why).toBe(BROADBAND_WHY);
+    expect(row.entry.estimate).toBeNull();
+    expect(row.entry.estimateDisplay).toMatch(/^Gap: \d+\.\d points$/);
+  }
+});
+
+test("a difference within the margin of error counts nobody", () => {
+  const row = compareGap(ds, ds.placeById.get("059")!, ref("own"), ["state"]).rows[0]!;
+  expect(row).toMatchObject({ why: WITHIN_WHY, entry: { estimate: null, estimateDisplay: "Gap: 1.7 points" } });
 });
 
 test("income and denial give the gap and no people count", () => {
@@ -57,9 +81,12 @@ describe("no people count", () => {
     expect(white(stateWith({ q: "care", m: 0 }))).toMatchObject({ why: CARE_WHY, entry: { estimate: null } });
   });
 
-  test("when the current margin is null or zero", () => {
+  test("when either margin is null or zero", () => {
     for (const m of [null, 0]) {
       expect(white(stateWith({ m }))).toMatchObject({ why: MARGIN_WHY, entry: { estimate: null } });
+      const own = state.m.own!;
+      const target = { ...state, m: { own: { ...own, w: { ...own.w!, m } } } };
+      expect(white(target)).toMatchObject({ why: MARGIN_WHY, entry: { estimate: null } });
     }
   });
 
