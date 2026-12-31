@@ -23,12 +23,12 @@ type Lookup<T> = {
   shortName?: (item: T) => string;
 };
 
-/** Exact id, then exact name, then a unique substring of the name. */
+/** Exact id, then exact name, then a unique substring of the name. `id` and `text` arrive lowercased. */
 function match<T extends { id: string }>(
   input: string, id: string, text: string, { items, name, shortName = name }: Lookup<T>,
 ): Resolved<T> {
   const lower = (item: T): string => name(item).toLowerCase();
-  const byId = items.find((item) => item.id === id);
+  const byId = items.find((item) => item.id.toLowerCase() === id);
   if (byId) return { ok: true, value: byId };
   const exact = items.filter((item) => lower(item) === text || shortName(item).toLowerCase() === text);
   const partial = text ? items.filter((item) => lower(item).includes(text)) : [];
@@ -74,10 +74,10 @@ export function allMeasures(ds: Dataset): MeasureRef[] {
 
 export function resolveMeasure(ds: Dataset, input: string): Resolved<MeasureRef> {
   const text = normalize(input);
-  return match(input, input.trim(), text, { items: allMeasures(ds), name: (measure) => measure.title });
+  return match(input, text, text, { items: allMeasures(ds), name: (measure) => measure.title });
 }
 
 export function resolveTopic(ds: Dataset, input: string): Resolved<Topic> {
   const text = normalize(input);
-  return match(input, input.trim(), text, { items: ds.bwdp.topics, name: (topic) => topic.t });
+  return match(input, text, text, { items: ds.bwdp.topics, name: (topic) => topic.t });
 }

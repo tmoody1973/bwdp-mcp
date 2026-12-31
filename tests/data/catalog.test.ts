@@ -59,3 +59,20 @@ describe("edges", () => {
       new Set(["rate", "usd", "percent", "usd_millions", "number"]));
   });
 });
+
+describe("ids ignore letter case and surrounding space", () => {
+  test.each(["State", "STATE", " state "])("'%s' is the state", (s) => {
+    const r = resolvePlace(ds, s); expect(r.ok && r.value.id).toBe("state");
+  });
+  // "poverty" is also part of "Child poverty rate": the id must win, not be ambiguous.
+  test.each(["Poverty", " POVERTY "])("'%s' is the poverty measure", (s) => {
+    const r = resolveMeasure(ds, s); expect(r.ok && r.value.id).toBe("poverty");
+  });
+  test("published id", () => {
+    const r = resolveMeasure(ds, " P:Share-Of-Technical-College-Graduates ");
+    expect(r.ok && r.value.id).toBe("p:share-of-technical-college-graduates");
+  });
+  test.each(["HOUSING", " Babies "])("topic '%s'", (s) => {
+    const r = resolveTopic(ds, s); expect(r.ok && r.value.id).toBe(s.trim().toLowerCase());
+  });
+});
