@@ -1,0 +1,19 @@
+# Automatic Let's Encrypt TLS for the MCP endpoint. DNS A record must point at the VPS before first start.
+{$BWDP_DOMAIN} {
+	encode gzip
+
+	# Streaming (SSE) needs no buffering and long timeouts.
+	reverse_proxy mcp:3001 {
+		flush_interval -1
+		transport http {
+			read_timeout 0
+		}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
+
+# Optional: refuse plain HTTP health checks on the bare IP, TLS redirects are automatic.

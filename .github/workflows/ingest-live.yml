@@ -1,0 +1,40 @@
+name: ingest-live
+on:
+  schedule:
+    - cron: "17 5 * * *"    # nightly, 05:17 UTC
+  workflow_dispatch:
+
+permissions: { contents: write, issues: write, pull-requests: write }
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Refresh file-backed live sources and check API releases
+        run: pnpm ingest:live
+      - run: pnpm audit:sources
+      - run: pnpm check
+      - name: Open a PR when data changed
+        run: |
+          if git diff --quiet data/; then echo "no changes"; exit 0; fi
+          BR="data/ingest-$(date -u +%Y%m%d)"
+          git checkout -b "$BR"
+          git add data/
+          git commit -m "data: nightly ingest $(date -u +%F)"
+          git push -u origin "$BR"
+          gh pr create --title "Data ingest $(date -u +%F)" --body-file data/candidate/CHANGES.md \
+            --label data-review --fill || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Report failures to Linear
+        if: failure()
+        run: |
+          curl -sS -X POST https://api.linear.app/graphql \
+            -H "Authorization: ${{ secrets.LINEAR_API_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d "{\"query\":\"mutation{issueCreate(input:{teamId:\\\"${{ secrets.LINEAR_TEAM_ID }}\\\",title:\\\"Nightly ingest failed ${{ github.run_id }}\\\",description:\\\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\\\"}){success}}\"}"

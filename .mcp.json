@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "bwdp-dev": { "type": "http", "url": "${BWDP_URL:-http://localhost:3001/mcp}" },
+    "linear-server": { "type": "http", "url": "https://mcp.linear.app/mcp" }
+  }
+}

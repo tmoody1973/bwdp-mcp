@@ -1,0 +1,38 @@
+# Hetzner VPS deployment: MCP server + Caddy (automatic HTTPS).
+# Lives at /opt/bwdp-mcp/docker-compose.yml on the server. Copy as ./deploy/docker-compose.yml in the repo.
+services:
+  mcp:
+    image: ghcr.io/FIELDS_ORG/bwdp-mcp:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PUBLIC_SERVER_URL: https://${BWDP_DOMAIN}/mcp
+      NODE_ENV: production
+    expose:
+      - "3001"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    mem_limit: 512m
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - mcp
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      BWDP_DOMAIN: ${BWDP_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data      # certificates; keep this volume
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  caddy_data:
+  caddy_config:

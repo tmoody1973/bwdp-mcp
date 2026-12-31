@@ -1,0 +1,59 @@
+flowchart LR
+  subgraph Sources["All data sources (47 tracked + 278 library)"]
+    API["Live APIs, no key<br/>HMDA, CDC Socrata, ClinicalTrials.gov,<br/>Census 2020 DHC-A, NAEP, DHS CSV/XLSX"]
+    KEYAPI["Free-key APIs (optional)<br/>FBI CDE, FRED, College Scorecard,<br/>Data Commons, IPUMS/NHGIS"]
+    BULK["Bulk / file releases<br/>ACS 5-yr, PUMS, QWI, NESD,<br/>EEO-1, WISEdash, HUD AHAR, BRFSS files"]
+    MAN["Manual / report-only<br/>DHS PDFs, Pew, Williams Institute,<br/>DOC, refugee arrivals, NCHE"]
+  end
+
+  subgraph Pipeline["Ingest pipeline (GitHub Actions)"]
+    CONN["Connector per source<br/>fetch -> validate (zod) -> normalize"]
+    REG["Source registry<br/>provenance, cadence, caveats,<br/>race coverage, license"]
+    SNAP["Normalized dataset<br/>data/bwdp.json + sources.json<br/>build id, checksum, fetchedAt"]
+    CONN --> SNAP
+    CONN --> REG
+    SNAP --> REG
+  end
+  API --> CONN
+  KEYAPI -.optional.-> CONN
+  BULK --> CONN
+  MAN --> MANREG["Manual entry + review<br/>(no republishing; cite only)"]
+  MANREG --> REG
+
+  subgraph Server["MCP server (TypeScript)"]
+    CORE["Core query library<br/>measures, ranks, gaps, search"]
+    CONNL["Live connector layer<br/>query_source, 15-min cache"]
+    TOOLS["Model tools<br/>_meta.ui.resourceUri"]
+    APPT["App tools (UI -> server)"]
+    RES["UI resources ui://bwdp/*"]
+    PROMPTS["Prompts /brief /explain /next-steps /sources"]
+    CORE --> TOOLS
+    CONNL --> TOOLS
+    CORE --> APPT
+    TOOLS --> RES
+  end
+  SNAP --> CORE
+  REG --> CORE
+  REG --> CONNL
+
+  subgraph Views["Views (single-file bundles)"]
+    V1["Data Brief"]
+    V2["County Compare"]
+    V3["Find Help"]
+    V4["Gap Calculator"]
+    V5["Sources Explorer"]
+  end
+  RES --> V1
+  RES --> V2
+  RES --> V3
+  RES --> V4
+  RES --> V5
+
+  subgraph Hosts["MCP hosts"]
+    CD["Claude Desktop / claude.ai<br/>renders MCP Apps"]
+    CC["Claude Code<br/>text, @resources, /prompts"]
+    CX["ChatGPT, VS Code, Goose"]
+  end
+  Server -- "Streamable HTTP /mcp" --> CD
+  Server -- "stdio / HTTP" --> CC
+  Server --> CX

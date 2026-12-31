@@ -1,0 +1,39 @@
+# bwdp-mcp
+
+Black Wisconsin Data MCP server (MCP Apps / SEP-1865). Read docs/PRD.md for product rules and
+docs/TECH_SPEC.md for contracts. Plan first in plan mode, then build each issue in a fresh session.
+
+## Commands
+- Install: pnpm install
+- Check (must pass before any "done"): pnpm check   # tsc --noEmit && eslint . && vitest run
+- One test: pnpm vitest run tests/change.test.ts
+- Dev server: pnpm dev (HTTP on :3001/mcp)
+- Stdio server: pnpm start -- --stdio
+- Build views: pnpm build:views
+- Source audit (must pass): pnpm audit:sources
+- MCP Inspector: npx @modelcontextprotocol/inspector
+- Deploy (auto on push to main): .github/workflows/deploy.yml -> /opt/bwdp-mcp/deploy.sh on Hetzner
+- Rollback: IMAGE_TAG=<previous-sha> ./deploy.sh (on the VPS)
+- Infra runbook: infra/hetzner/SERVER_SETUP.md
+
+## Hard rules
+- Never estimate, extrapolate, or forecast. Numbers come only from data/bwdp.json or live connectors.
+- Never edit data/bwdp.json by hand. Regenerate with scripts/ingest or scripts/extract-site-data.ts.
+- Network calls only in src/live/**. Register every live endpoint in src/live/registry.ts.
+- Every tool returns both `content[0].text` (the full answer) and `structuredContent` (Envelope).
+- In views, set ontoolinput/ontoolresult and call app.registerTool BEFORE app.connect().
+- Views: host tokens only (no hex), no external origins, no dropdowns, auto-height inline.
+- Views never use innerHTML for source-derived text.
+
+## Non-obvious decisions
+- SDK line: @modelcontextprotocol/sdk 1.x + @modelcontextprotocol/ext-apps 1.7.x (see package.json). Do not mix 2.x packages.
+- Reliability `q` is published by the site; do not recompute without a Linear-approved issue.
+- Small-county rule: "best county" needs black >= 1000 and q != "low".
+- Significance: |now - prior| > hypot(m_now, m_prior).
+- View resource URIs carry a version (brief-v1.html); breaking changes get a new URI.
+
+## Field names (site storage format)
+b/pb = Black current/prior; all/h/a/w = everyone/Hispanic/Asian/White; us = U.S. Black;
+v/m/q/n = value/margin/reliability/base. D.nation merges into the state `us` field at load.
+
+@AGENTS.md

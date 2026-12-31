@@ -1,0 +1,17 @@
+node_modules
+dist
+.env
+data/raw
+
+# local machine files
+.DS_Store
+.claude/settings.local.json
+.remember/
+
+# handoff-package originals, already copied to their repo locations (KICKOFF Step 1)
+/context/
+/infra/Dockerfile
+/infra/docker-compose.yml
+/infra/Caddyfile
+/infra/deploy.sh
+/infra/.env.example
