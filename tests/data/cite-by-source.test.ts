@@ -35,7 +35,7 @@ test("a Pew row in another table loses its figure, a Pew block in another list l
   expect(out.lists.sections.lgbtq).toEqual([{ ...pewBlock, rows: [] }]);
 });
 
-describe("the audit reports figures that cite a restricted source", () => {
+describe("the audit reports figures that cite a cite-only source", () => {
   const audit = (patch: Partial<Bwdp>) => auditSources(sources, { ...bwdp, ...patch });
   const probed = withProbes(fixture);
 
@@ -72,7 +72,7 @@ describe("the audit reports figures that cite a restricted source", () => {
     ]);
   });
 
-  test("a table row with no figure and no restricted source", () => {
+  test("a table row with no figure and no cite-only source", () => {
     const [head, ...rest] = bwdp.tables.deaths;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { v, ...bare } = head!;

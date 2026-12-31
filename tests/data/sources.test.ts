@@ -20,7 +20,7 @@ test("mode counts match the spec", () => {
 });
 
 test("cite-only licenses", () => {
-  expect(TRACKED.filter((t) => t.license === "cite-only").map((t) => t.id)).toEqual(["pew-religious-landscape", "williams-institute"]);
+  expect(TRACKED.filter((t) => t.license === "cite-only").map((t) => t.id)).toEqual(["pew-religious-landscape", "williams-institute", "us-religion-census-2020"]);
 });
 
 test("tracked records carry the site's own words", () => {

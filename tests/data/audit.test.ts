@@ -22,6 +22,14 @@ const library = (patch: Partial<typeof lib>) => ({
   library: [{ ...lib, ...patch }, ...sources.library.slice(1)],
 });
 
+test.each(["pew-religious-landscape", "williams-institute", "us-religion-census-2020"])(
+  "%s must be marked cite-only",
+  (id) => {
+    const marked = sources.tracked.map((t) => (t.id === id ? { ...t, license: "unknown" as const } : t));
+    expect(auditSources({ ...sources, tracked: marked }, bwdp)).toEqual([`tracked source "${id}" must be marked cite-only`]);
+  },
+);
+
 test("the committed data has no problems", () => {
   expect(auditSources(sources, bwdp)).toEqual([]);
 });
@@ -102,7 +110,7 @@ describe("figure rules", () => {
     ]);
   });
 
-  test.each(["pew-religious-landscape", "williams-institute"])("figures from cite-only %s", (id) => {
+  test.each(["pew-religious-landscape", "williams-institute", "us-religion-census-2020"])("figures from cite-only %s", (id) => {
     const bad = { ...bwdp, published: [{ ...row, sourceId: id }], measures: [{ ...measure, sourceId: id }] };
     const problems = auditSources(sources, bad);
     expect(problems).toHaveLength(2);

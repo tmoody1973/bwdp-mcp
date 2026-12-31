@@ -12,8 +12,7 @@ import {
   CITE_ONLY_LISTS,
   CITE_ONLY_SOURCE_IDS,
   CITE_ONLY_TABLES,
-  RESTRICTED_SOURCE_IDS,
-  restrictedMatcher,
+  citeOnlyMatcher,
 } from "./lib/cite-only.js";
 import { isMain } from "./lib/is-main.js";
 
@@ -74,7 +73,7 @@ function libraryProblems(entry: LibraryEntry): string[] {
 }
 
 function pointerProblems(who: string, sourceId: string, tracked: ReadonlySet<string>): string[] {
-  if (RESTRICTED_SOURCE_IDS.includes(sourceId))
+  if (CITE_ONLY_SOURCE_IDS.includes(sourceId))
     return [`${who} uses cite-only source "${sourceId}"; we may link to it but not show its figures`];
   return tracked.has(sourceId) ? [] : [`${who} points at "${sourceId}", which is not a tracked source`];
 }
@@ -89,15 +88,15 @@ function figureProblems(s: SourcesFile, bwdp: Bwdp): string[] {
   ];
 }
 
-type Matcher = ReturnType<typeof restrictedMatcher>;
+type Matcher = ReturnType<typeof citeOnlyMatcher>;
 
-/** Restricted tables and rows may hold titles and links only; every other row needs its figure. */
+/** Cite-only tables and rows may hold titles and links only; every other row needs its figure. */
 function tableProblems(bwdp: Bwdp, cited: Matcher): string[] {
   return Object.entries(bwdp.tables).flatMap(([key, rows]) =>
     rows.flatMap((row, i) => {
       const who = `table "${key}" row ${i + 1} ("${row.t}")`;
-      const restricted = (CITE_ONLY_TABLES as readonly string[]).includes(key) || cited(row.s, row.u);
-      if (!restricted) return row.v === undefined ? [`${who} has no figure`] : [];
+      const citeOnly = (CITE_ONLY_TABLES as readonly string[]).includes(key) || cited(row.s, row.u);
+      if (!citeOnly) return row.v === undefined ? [`${who} has no figure`] : [];
       return Object.keys(row)
         .filter((field) => !CITATION_FIELDS.includes(field))
         .map((field) => `${who} keeps a figure from a cite-only source (field "${field}")`);
@@ -114,7 +113,7 @@ function listProblems(bwdp: Bwdp, cited: Matcher): string[] {
   });
 }
 
-/** These records always carry a figure, so a restricted one must not exist at all. */
+/** These records always carry a figure, so a cite-only one must not exist at all. */
 function recordProblems(bwdp: Bwdp, cited: Matcher): string[] {
   const records = [
     ...bwdp.published.map((r, i) => ({ who: `published row ${i + 1}`, name: r.src, url: r.u })),
@@ -139,7 +138,7 @@ export function auditSources(s: SourcesFile, bwdp: Bwdp): string[] {
   const empty = emptyProblems(bwdp);
   // The figure checks walk these lists, so stop here when one is missing.
   if (empty.length > 0) return empty;
-  const cited = restrictedMatcher(s.tracked.map((t) => ({ name: t.name, urls: [t.pageUrl, t.dataUrl] })));
+  const cited = citeOnlyMatcher(s.tracked.map((t) => ({ name: t.name, urls: [t.pageUrl, t.dataUrl] })));
   return [
     ...countProblems(s),
     ...duplicateIdProblems(s),

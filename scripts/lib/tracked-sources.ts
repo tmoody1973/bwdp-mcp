@@ -68,7 +68,7 @@ const ROWS: Row[] = [
   [42, "wi-dhs-health-tracking", "Wisconsin Department of Health Services, health tracking", "diseases", "live", "dhs-asthma-csv", "annual", "open"],
   [43, "clinicaltrials-gov-results", "ClinicalTrials.gov, posted results", "trials", "live", "clinicaltrials-gov-v2 (results)", "continuous", "public-domain"],
   [44, "hud-ahar", "HUD, yearly homeless counts", "homelessness", "bulk", "hud-ahar-xlsb", "annual", "public-domain"],
-  [45, "us-religion-census-2020", "2020 U.S. Religion Census", "faith", "manual", "Registry only", "decennial", "unknown"],
+  [45, "us-religion-census-2020", "2020 U.S. Religion Census", "faith", "manual", "Registry only", "decennial", "cite-only"],
   [46, "cdc-brfss-orientation", "CDC, Behavioral Risk Factor Surveillance System", "lgbtq", "bulk", "cdc-brfss-annual-files (orientation)", "annual", "public-domain"],
   [47, "state-federal-reports", "State and federal reports", "babies, health, families", "manual", "Report bundle (curated)", "irregular", "unknown"],
 ];
