@@ -432,13 +432,14 @@ Done in code (MOO-1022):
 - Host validation: `checkHost` in `src/server/http.ts` refuses any other `Host` with 403, using the SDK's `validateHostHeader`.
 - CORS stays `*` without credentials, and `Origin` is not checked: decision 010.
 
-Still to verify on the live box (MOO-1025):
+Verified on the live box on 2026-12-31 (MOO-1024, MOO-1025), from outside unless noted:
 
-- The container port is not published; only the proxy reaches it.
-- `PUBLIC_SERVER_URL` is set in Coolify.
-- `TRUST_PROXY_HOPS=1` is set in Coolify.
-- Exactly one proxy is in front of the server.
-- No other container on the shared network can reach the port (unpublishing the port does not ensure this).
+- The container port is not published (`ports=map[]`, read on the box) and port 3001 is closed from the internet.
+- `PUBLIC_SERVER_URL=https://bwdp.moodyco.dev/mcp` and `TRUST_PROXY_HOPS=1` are set in Coolify and present inside the running container.
+- Exactly one proxy, Traefik, is in front of the server. 200 requests within 3 seconds, each with a different `X-Forwarded-For`, got 60 answers and 140 refusals (429).
+- A request for another `Host` sent to the box never reaches the app: Traefik answers 503. A bundled request gets 400, a 2 MB body 413, a request whose body never arrives 408.
+- **Waived, decision 011:** other containers on the shared `coolify` network (ten at the time) can reach the port directly. The port being unpublished does not prevent this.
+- `NODE_ENV` and `PORT` are set by the image, not in Coolify: Coolify can pass its environment values into the build, where `NODE_ENV=production` would skip the build tools.
 
 ### 7.2 Server identity and instructions
 
