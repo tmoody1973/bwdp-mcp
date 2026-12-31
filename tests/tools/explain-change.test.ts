@@ -11,7 +11,7 @@ test("homeownership headline", () => {
   expect(firstLine(o.text)).toBe("Homeownership rate for Black residents in Wisconsin went from 25.5% (2015-2019) to 27.3% (2020-2024): +1.8 points, a real change.");
   expect(o.envelope.change).toMatchObject({ significant: true, deltaDisplay: "+1.8 points" });
   expect(o.envelope.change!.combinedMargin!).toBeCloseTo(0.0121, 3);
-  expect(o.text).toContain("Combined margin of error: 1.2%");
+  expect(o.text).toContain("Combined margin of error: 1.2 points");
 });
 
 test("both figures carry their own numbered source, prior first", () => {
@@ -71,4 +71,29 @@ test("unknown measure or place is an error", () => {
 
 test("an unknown argument is refused", () => {
   expect(explainChange.inputSchema.safeParse({ measure: "own", place: "state", year: 2020 }).success).toBe(false);
+});
+
+const UNROUNDED = "The difference and the test use the unrounded figures.";
+
+test("the margin of a rate change is in points, followed by the rounding note", () => {
+  const o = run("unemployed", "state");
+  expect(o.text).toContain(`Combined margin of error: 0.8 points\n${UNROUNDED}`);
+});
+
+test.each([["011", "Buffalo"], ["099", "Price"]])("a zero margin is not tested (%s %s)", (place) => {
+  const o = run("own", place);
+  expect(firstLine(o.text))
+    .toContain("not tested, because the source gives a margin of error of zero for one of the figures.");
+  expect(o.envelope.change).toMatchObject({ significant: null, combinedMargin: null });
+  expect(o.envelope.change).not.toHaveProperty("untested");
+  expect(o.text).toContain(`Combined margin of error: not calculated\n${UNROUNDED}`);
+});
+
+test("when only the current figure is withheld, the headline says which", () => {
+  const p = ds.bwdp.places.find((x) => x.m.unemployed?.b.q === "low" && x.m.unemployed.pb?.q !== "low"
+    && x.m.unemployed.pb)!;
+  const o = run("unemployed", p.id);
+  expect(o.envelope.headline)
+    .toContain("The current figure is not published for this place, so no change can be shown.");
+  expect(o.envelope.change).toBeUndefined();
 });

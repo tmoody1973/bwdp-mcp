@@ -48,3 +48,16 @@ test.each([
 ] as const)("delta %s %s is shown as %s", (delta, unit, shown) => {
   expect(formatDelta(delta, unit)).toBe(shown);
 });
+
+test.each([
+  ["prior", { v: 0.7, m: 0.0995 }, { v: 1, m: 0 }],
+  ["current", { v: 0.7, m: 0 }, { v: 1, m: 0.0995 }],
+  ["both", { v: 1, m: 0 }, { v: 1, m: 0 }],
+])("a zero %s margin means not tested", (_which, now, prior) => {
+  expect(testChange(now, prior))
+    .toMatchObject({ combinedMargin: null, significant: null, untested: "zero-margin" });
+});
+
+test("a missing margin outranks a zero one", () => {
+  expect(testChange({ v: 0.7, m: 0 }, { v: 1, m: null }).untested).toBe("no-margin");
+});

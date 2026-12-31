@@ -3,11 +3,11 @@ import { z } from "zod";
 import { formatDelta, testChange } from "../../core/change.js";
 import { noFigure } from "../../core/format.js";
 import { noteCaveats, valuesFor } from "../../core/measures.js";
-import type { Envelope, EnvelopeValue } from "../../core/types.js";
+import type { Envelope, EnvelopeValue, Unit } from "../../core/types.js";
 import { resolveMeasure, resolvePlace, type MeasureRef } from "../../data/catalog.js";
 import type { Dataset, Place } from "../../data/load.js";
 import {
-  baseEnvelope, CARE_CAVEAT, dataLine, echo, errorOutput, figureTable, formatMargin, SOURCE_DATA_NOTE, sourceLines,
+  baseEnvelope, CARE_CAVEAT, dataLine, echo, errorOutput, figureTable, SOURCE_DATA_NOTE, sourceLines,
 } from "../envelope.js";
 import type { ToolDef } from "./tool-def.js";
 
@@ -15,16 +15,35 @@ const inputSchema = z.strictObject({ measure: z.string(), place: z.string() });
 
 type Change = NonNullable<Envelope["change"]>;
 
-function verdictFor(significant: boolean | null): string {
-  if (significant === null) return "not tested, because the source gives no margin of error";
-  return significant ? "a real change" : "within the margin of error, so not a reliable change";
-}
+const UNTESTED = {
+  "no-margin": "not tested, because the source gives no margin of error",
+  "zero-margin": "not tested, because the source gives a margin of error of zero for one of the figures",
+} as const;
 
-/** No change when either figure is absent or withheld. */
+const UNROUNDED_NOTE = "The difference and the test use the unrounded figures.";
+
+/** No change when either figure is absent or withheld. `untested` picks the verdict and stays out of the envelope. */
 function changeBetween(prior: EnvelopeValue | undefined, now: EnvelopeValue | undefined): Change | undefined {
   if (!prior || !now || prior.value === null || now.value === null) return undefined;
-  const result = testChange({ v: now.value, m: now.margin }, { v: prior.value, m: prior.margin });
-  return { ...result, deltaDisplay: formatDelta(result.delta, now.unit), verdict: verdictFor(result.significant) };
+  const { untested, ...result } = testChange({ v: now.value, m: now.margin }, { v: prior.value, m: prior.margin });
+  const verdict = untested ? UNTESTED[untested]
+    : result.significant ? "a real change" : "within the margin of error, so not a reliable change";
+  return { ...result, deltaDisplay: formatDelta(result.delta, now.unit), verdict };
+}
+
+/** The margin is written like the difference (rates in points), without the plus sign. */
+function marginLines(change: Change, unit: Unit, values: EnvelopeValue[]): string {
+  const missing = values.some((v) => v.margin === null) ? "not published" : "not calculated";
+  const margin = change.combinedMargin === null
+    ? missing : formatDelta(change.combinedMargin, unit).replace(/^\+/, "");
+  return `Combined margin of error: ${margin}\n${UNROUNDED_NOTE}`;
+}
+
+/** Names the withheld period when the other one is shown. */
+function withheldFigure(values: EnvelopeValue[]): string {
+  const withheld = values.filter((v) => v.value === null);
+  if (withheld.length === values.length) return "figure";
+  return withheld[0]!.group === "prior" ? "prior figure" : "current figure";
 }
 
 const periodOf = ({ source, reliability }: EnvelopeValue): string =>
@@ -36,7 +55,7 @@ function headlineFor(measure: MeasureRef, place: Place, values: EnvelopeValue[],
   if (!now) return noFigure(measure.title, place.name);
   const subject = `${measure.title} for Black residents in ${place.name}`;
   if (values.some((v) => v.value === null)) {
-    return `${subject}: The figure is not published for this place, so no change can be shown.`;
+    return `${subject}: The ${withheldFigure(values)} is not published for this place, so no change can be shown.`;
   }
   if (!prior || !change) {
     return `${subject} is ${now.display} ${periodOf(now)}. No earlier figure is published, so no change can be shown.`;
@@ -57,7 +76,7 @@ function answer(ds: Dataset, query: Record<string, unknown>, measure: MeasureRef
   const blocks = [
     headline,
     values.length > 0 ? figureTable(values) : "",
-    change && unit ? `Combined margin of error: ${formatMargin(change.combinedMargin, unit)}` : "",
+    change && unit ? marginLines(change, unit, values) : "",
     sourceLines(values).join("\n"),
     caveats.join("\n"),
     dataLine(ds),
