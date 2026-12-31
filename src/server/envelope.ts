@@ -152,10 +152,12 @@ export function figureTable(values: EnvelopeValue[]): string {
   );
 }
 
+export const CATALOG_HELP = "Call list_catalog to see valid ids.";
+
 /** Every error text ends with the data line and the unofficial notice, as every answer does. */
 export function errorOutput(
   ds: Dataset, query: Record<string, unknown>, message: string, candidates: string[] = [],
-  help: string[] = ["Call list_catalog to see valid ids."],
+  help: string[] = [CATALOG_HELP],
 ): ToolOutput {
   const suggestion = candidates.length > 0 ? [`Did you mean: ${candidates.join(", ")}?`] : [];
   return {

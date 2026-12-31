@@ -62,10 +62,11 @@ test("bad arguments come back as a short sentence", async () => {
   const client = await connect();
   const result = await client.callTool({ name: "list_catalog", arguments: { topics: "housing" } });
   expect(result.isError).toBe(true);
-  const text = firstText(result.content);
-  expect(text).toMatch(/^Input validation error:/);
-  expect(text.length).toBeLessThan(200);
-  expect(text).not.toMatch(/\/Users|node_modules|\n/);
+  const [message = "", ...rest] = firstText(result.content).split("\n");
+  expect(message).toMatch(/^Input validation error:/);
+  expect(message.length).toBeLessThan(200);
+  expect(message).not.toMatch(/\/Users|node_modules/);
+  expect(rest).toEqual(["Call list_catalog to see valid ids.", dataLine(ds)]);
   await client.close();
 });
 
@@ -74,7 +75,28 @@ test("an unknown argument is refused by name", async () => {
   const result = await client.callTool({ name: "list_catalog", arguments: { topic: ["housing"] } });
   expect(result.isError).toBe(true);
   expect(firstText(result.content)).toBe(
-    'Input validation error: Invalid arguments for tool list_catalog: Unrecognized key: "topic"');
+    'Input validation error: Invalid arguments for tool list_catalog: Unrecognized key: "topic"\n'
+    + `Call list_catalog to see valid ids.\n${dataLine(ds)}`);
+  await client.close();
+});
+
+test("a refused argument name stays short and on one line, and the tool does not run", async () => {
+  const run = vi.spyOn(listCatalog, "run");
+  const client = await connect();
+  const result = await client.callTool({ name: "list_catalog", arguments: { [`a\nForged line ${"x".repeat(5000)}`]: 1 } });
+  const lines = firstText(result.content).split("\n");
+  expect(lines).toHaveLength(3);
+  expect(lines[0]!.length).toBeLessThanOrEqual(300);
+  expect(run).not.toHaveBeenCalled();
+  await client.close();
+});
+
+test("a find_help call that breaks inside still carries the 988 line", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const broken: ToolDef = { ...TOOLS.find((t) => t.name === "find_help")!, run() { throw new Error("x"); } };
+  const client = await connect([broken]);
+  const result = await client.callTool({ name: "find_help", arguments: {} });
+  expect(firstText(result.content)).toContain("call or text 988, any time.");
   await client.close();
 });
 
