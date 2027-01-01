@@ -75,7 +75,7 @@ test("health check returns exactly the five fields", async () => {
   const r = await fetch(s.url + "/healthz");
   expect(r.status).toBe(200);
   expect(await r.json())
-    .toEqual({ ok: true, buildId: ds.build.buildId, siteBuilt: ds.build.siteBuilt, tools: 13, commit: "0123456" });
+    .toEqual({ ok: true, buildId: ds.build.buildId, siteBuilt: ds.build.siteBuilt, tools: 14, commit: "0123456" });
 });
 
 test("request 4 of 3 in a minute is refused, and the window resets", async () => {

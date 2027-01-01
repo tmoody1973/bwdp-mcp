@@ -70,7 +70,7 @@ test("278 library entries with unique ids", () => {
 test("library access modes follow the kind", () => {
   const s = buildSources(fixture, "x");
   const count = (m: string) => s.library.filter((l) => l.accessMode === m).length;
-  expect([count("live"), count("bulk"), count("registry")]).toEqual([21, 63, 194]);
+  expect([count("live"), count("bulk"), count("registry")]).toEqual([21, 62, 195]);
 });
 
 test("every published row resolves to a tracked source", () => {

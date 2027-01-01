@@ -47,7 +47,7 @@ describe("runExtract", () => {
     runExtract(opts);
     const data = Bwdp.parse(readJson("bwdp.json"));
     expect([...data.tables.faith, ...data.tables.lgbtq].filter((r) => "v" in r)).toEqual([]);
-    expect(data.lists.sections.faith.flatMap((block) => block.rows)).toEqual([]);
+    expect((data.lists.sections.faith ?? []).flatMap((block) => block.rows)).toEqual([]);
   });
 
   test("running twice gives identical bytes", () => {

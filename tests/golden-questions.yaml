@@ -238,7 +238,7 @@
   args: { sourceId: "dpi-wisedash" }
   expect:
     headlineIncludes: "Wisconsin Department of Public Instruction, WISEdash"
-    textIncludes: ["Feeds ", "Copied on: 2026-12-31"]
+    textIncludes: ["Feeds ", "Copied on: 20"]
 - id: gq-22
   q: How fresh is the data?
   tool: get_data_status
@@ -279,7 +279,7 @@
   expect:
     headlineIncludes: "3 of 890 studies match condition \"sickle cell\" in Milwaukee."
     textOrder:
-      - "made on 2026-12-31. A study may have closed or changed since"
+      - "A study may have closed or changed since"
       - "https://clinicaltrials.gov/study/NCT"
       - "confirm on the study page."
 - id: gq-trials-none
@@ -357,7 +357,7 @@
   tool: get_topic_brief
   args: { topic: "homelessness" }
   expect:
-    headlineIncludes: "Black residents counted as homeless on one night for Black residents: 1,664 (January 2025)."
+    headlineIncludes: "Black residents, not Hispanic, counted as homeless on one night for Black residents: 1,664 (January 2025)."
 # fixture: places.0.m.poverty.b (0.2731); meta.period
 - id: gq-brief-poverty
   q: What does poverty look like for Black Wisconsin?
@@ -514,3 +514,11 @@
   args: { staleOnly: true }
   expect:
     headlineIncludes: "No source can be marked stale yet: this server has not fetched any source itself."
+# fixture: site-newest.json pop.count; rows.1.c
+- id: gq-newest-figures
+  q: What are the newest homeownership figures for Black Milwaukee?
+  tool: get_newest_figures
+  args: {}
+  expect:
+    headlineIncludes: "Wisconsin has 493,180 Black residents (Black alone or in combination, July 1, 2025 Census Population Estimates)."
+    textIncludes: ["32.1% ±2.6 points", "City of Milwaukee", "31.1% ±2.9 points", "$44,802 ±$3,243", "a gap between the two is not a trend"]

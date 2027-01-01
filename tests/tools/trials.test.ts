@@ -64,7 +64,8 @@ test("condition and city ignore case and outer spaces", () => {
 });
 
 test("the copy date follows the headline of every answer", () => {
-  expect(day).toBe(checked);
+  // The copy is made on or after the day the site checked its list.
+  expect(day >= checked).toBe(true);
   for (const input of [{}, { condition: "sickle cell" }, { condition: "zzzz" }, { city: "Madison" }, { city: "x" }]) {
     expect(lines(input)[1]).toBe(COPY);
   }

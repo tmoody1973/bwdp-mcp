@@ -46,9 +46,10 @@ const ARGS: Record<string, [all: string[], required: string[]]> = {
   get_data_status: [["staleOnly"], []],
   search_library: [["query", "topic", "kind", "publisher", "limit"], []],
   search_clinical_trials: [["condition", "city", "limit"], []],
+  get_newest_figures: [[], []],
 };
 
-test("13 tools with these arguments, a title and read-only annotations", async () => {
+test("14 tools with these arguments, a title and read-only annotations", async () => {
   const { tools } = await client.listTools();
   expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(ARGS).sort());
   expect(tools.map((t) => t.name)).toEqual(TOOLS.map((t) => t.name));

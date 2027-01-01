@@ -27,7 +27,7 @@ test("leaves other tables alone", () => {
 });
 test("empties rows of cite-only lists", () => {
   const out = reduceCiteOnly(d as never);
-  expect(out.lists.sections.faith[0]!.rows).toEqual([]);
+  expect(out.lists.sections.faith![0]!.rows).toEqual([]);
   expect(out.lists.sections.jobs[0]!.rows).toEqual([["y", "2"]]);
 });
 test("does not mutate its input", () => {

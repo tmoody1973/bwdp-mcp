@@ -13,7 +13,7 @@ docs/TECH_SPEC.md for contracts. Plan first in plan mode, then build each issue 
 - Source audit (must pass): pnpm audit:sources
 - Census check (needs CENSUS_API_KEY; writes data/checks.json and a report): pnpm check:sources
 - MCP Inspector: npx @modelcontextprotocol/inspector
-- Smoke check against a running server: pnpm smoke [url]   # real client: health, 13 tools, one call
+- Smoke check against a running server: pnpm smoke [url]   # real client: health, 14 tools, one call
 - Build the image locally: docker build -t bwdp-mcp:test .
 - Deploy: merge a pull request into main (direct pushes are refused). ci.yml runs check + audit:sources + build; on success deploy.yml asks Coolify to release and confirms /healthz reports that commit (https://bwdp.moodyco.dev/mcp)
 - Rollback: Coolify > bwdp-mcp app > Rollback > "Roll Back To This Image" (about 25 s). Return to latest: run the deploy workflow by hand

@@ -6,7 +6,7 @@
  */
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
-const EXPECTED_TOOLS = 13;
+const EXPECTED_TOOLS = 14;
 
 async function main(base: string): Promise<void> {
   const health = await fetch(new URL("/healthz", base));

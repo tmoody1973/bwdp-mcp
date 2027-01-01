@@ -67,6 +67,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   get_data_status: {},
   search_library: {},
   search_clinical_trials: {},
+  get_newest_figures: {},
 };
 
 test("every tool answers over the wire exactly as it does itself", async () => {
