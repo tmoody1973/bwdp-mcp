@@ -8,10 +8,10 @@ RUN corepack enable
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 
-# Compiles src/ to dist/ with the full dependency set.
+# Compiles src/ and the panel files to dist/ with the full dependency set.
 FROM base AS build
 RUN pnpm install --frozen-lockfile
-COPY tsconfig.json tsconfig.build.json ./
+COPY tsconfig.json tsconfig.build.json vite.config.ts ./
 COPY src ./src
 RUN pnpm build
 

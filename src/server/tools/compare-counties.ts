@@ -162,6 +162,7 @@ export const compareCounties: ToolDef<typeof inputSchema> = {
     + "1,000 Black residents unless told otherwise. The answer counts the counties left out, by reason. Pass a measure "
     + `id or name; limit (up to 72) sets how many counties are listed. ${SOURCE_DATA_NOTE}`,
   inputSchema,
+  view: "county-compare",
   run(ds, { measure, sort, minBlack = BEST_COUNTY_MIN_BLACK, onlyReliable = false, limit = 15 }) {
     const query = { measure, sort, minBlack, onlyReliable, limit };
     const found = resolveMeasure(ds, measure);

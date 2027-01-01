@@ -1,7 +1,7 @@
 /** The HTTP app: `/mcp` behind a rate limit, `/healthz`, and nothing else (TECH_SPEC 7.1). */
 import { createMcpExpressApp } from "@modelcontextprotocol/express";
 import { toNodeHandler } from "@modelcontextprotocol/node";
-import { createMcpHandler, localhostAllowedHostnames, validateHostHeader } from "@modelcontextprotocol/server";
+import { createMcpHandler, localhostAllowedHostnames, validateHostHeader, type McpServer } from "@modelcontextprotocol/server";
 import cors from "cors";
 import type { Server } from "node:http";
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from "express";
@@ -10,6 +10,7 @@ import { logSafe, MAX_CLIENT_TEXT } from "./log-safe.js";
 import type { Dataset } from "../data/load.js";
 import { createServer } from "./createServer.js";
 import { TOOLS } from "./tools/index.js";
+import type { ViewHtml } from "./views.js";
 
 const DEFAULT_PORT = 3001;
 const BODY_LIMIT_BYTES = 1024 * 1024;
@@ -160,9 +161,9 @@ function checkHost(hostnames: string[]): RequestHandler {
 }
 
 /** The SDK's app does the JSON parsing. Origin is not checked, on purpose: decision 010. */
-function mcpRoute(ds: Dataset, allowedHosts: string[]): Express {
+function mcpRoute(factory: () => McpServer, allowedHosts: string[]): Express {
   const options = { maxRequestBodySize: BODY_LIMIT_BYTES };
-  const handler = createMcpHandler(() => createServer(ds), { ...options, onerror: logSdkError });
+  const handler = createMcpHandler(factory, { ...options, onerror: logSdkError });
   const node = toNodeHandler(handler, { ...options, onerror: logSdkError });
   // checkHost has already run; without this list the SDK warns at start-up that nothing checks the Host.
   const app = createMcpExpressApp({ host: "0.0.0.0", allowedHosts, jsonLimit: "1mb" });
@@ -182,11 +183,12 @@ function mcpRoute(ds: Dataset, allowedHosts: string[]): Express {
   return app;
 }
 
-type AppOptions = { limitPerMinute?: number; now?: () => number } & Partial<Omit<Config, "port">>;
+type AppOptions = { views: ViewHtml; limitPerMinute?: number; now?: () => number } & Partial<Omit<Config, "port">>;
 
-export function createHttpApp(ds: Dataset, opts: AppOptions = {}): Express {
+export function createHttpApp(ds: Dataset, opts: AppOptions): Express {
   const { limitPerMinute = LIMIT_PER_MINUTE, now = () => performance.now() } = opts;
-  const { publicServerUrl = null, trustProxyHops = 0, commit = NO_COMMIT } = opts;
+  const { views, publicServerUrl = null, trustProxyHops = 0, commit = NO_COMMIT } = opts;
+  const factory = () => createServer(ds, { views, publicServerUrl });
   const hostnames = allowedHostnames(publicServerUrl);
   const app = express();
   app.disable("x-powered-by");
@@ -200,7 +202,7 @@ export function createHttpApp(ds: Dataset, opts: AppOptions = {}): Express {
   app.get("/healthz", openCors, (_req, res) => void res.json(health));
   // The Host check is first, so a preflight is covered. The limit comes before the body is read, so unreadable
   // requests count too.
-  app.all("/mcp", checkHost(hostnames), openCors, logRequest, rateLimit(limitPerMinute, now), mcpRoute(ds, hostnames));
+  app.all("/mcp", checkHost(hostnames), openCors, logRequest, rateLimit(limitPerMinute, now), mcpRoute(factory, hostnames));
   app.use((_req, res) => void res.status(404).type("text").send("Not found"));
   app.use(failed);
   return app;

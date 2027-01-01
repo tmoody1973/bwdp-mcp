@@ -4,9 +4,12 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { loadDataset, type Dataset } from "./data/load.js";
 import { createServer } from "./server/createServer.js";
 import { createHttpApp, hardenServer, logSafe, readConfig } from "./server/http.js";
+import { loadViews } from "./server/views.js";
 
 /** Beside src/ and dist/ alike, so the folder a host starts us from does not matter. */
 const DATA_DIR = fileURLToPath(new URL("../data", import.meta.url));
+/** `pnpm build:views` writes here; the path is the same from src/ and dist/. */
+const VIEWS_DIR = fileURLToPath(new URL("../dist/views", import.meta.url));
 const HOST = "0.0.0.0";
 const SHUTDOWN_GRACE_MS = 5_000;
 
@@ -21,13 +24,14 @@ function fail(error: unknown): never {
 }
 
 function runStdio(ds: Dataset): void {
-  const handle = serveStdio(() => createServer(ds), { onerror: (error) => console.error(`stdio: ${logSafe(error.message, 200)}`) });
+  const opts = { views: loadViews(VIEWS_DIR), publicServerUrl: null };
+  const handle = serveStdio(() => createServer(ds, opts), { onerror: (error) => console.error(`stdio: ${logSafe(error.message, 200)}`) });
   onStop(() => void handle.close().then(() => process.exit(0), fail));
 }
 
 function runHttp(ds: Dataset): void {
   const { port, ...options } = readConfig(process.env);
-  const server = createHttpApp(ds, options).listen(port, HOST, (error?: Error) => {
+  const server = createHttpApp(ds, { ...options, views: loadViews(VIEWS_DIR) }).listen(port, HOST, (error?: Error) => {
     if (error) fail(error);
     const address = server.address();
     const bound = typeof address === "object" && address !== null ? address.port : port;

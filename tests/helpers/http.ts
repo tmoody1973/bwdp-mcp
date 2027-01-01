@@ -2,6 +2,7 @@
 import type { Express } from "express";
 import { createHttpApp } from "../../src/server/http.js";
 import { ds } from "./ds.js";
+import { STUB_VIEWS } from "./views.js";
 
 export function listen(app: Express): Promise<{ url: string; close: () => Promise<void> }> {
   return new Promise((resolve, reject) => {
@@ -19,4 +20,5 @@ export function listen(app: Express): Promise<{ url: string; close: () => Promis
   });
 }
 
-export const startTestServer = (opts?: Parameters<typeof createHttpApp>[1]) => listen(createHttpApp(ds, opts));
+export const startTestServer = (opts?: Partial<Parameters<typeof createHttpApp>[1]>) =>
+  listen(createHttpApp(ds, { views: STUB_VIEWS, ...opts }));

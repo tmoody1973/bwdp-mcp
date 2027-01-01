@@ -9,14 +9,16 @@ import { CARE_CAVEAT, dataLine, SOURCE_DATA_NOTE, UNOFFICIAL } from "../../src/s
 import { PROMPTS } from "../../src/server/prompts.js";
 import { readResource, RESOURCE_TEMPLATES, STATIC_RESOURCES } from "../../src/server/resources.js";
 import { TOOLS } from "../../src/server/tools/index.js";
+import { VIEW_URIS } from "../../src/server/views.js";
 import { ds } from "../helpers/ds.js";
+import { STUB_VIEWS } from "../helpers/views.js";
 
 const ARGS = { topic: "housing", place: "state", measure: "own", need: "loans", counties: "Dane, Brown" };
 
 async function connect(): Promise<Client> {
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "t", version: "1" });
-  await createServer(ds).connect(a);
+  await createServer(ds, { views: STUB_VIEWS, publicServerUrl: null }).connect(a);
   await client.connect(b);
   return client;
 }
@@ -186,7 +188,7 @@ test("unknown ids", () => {
 test("a client can list and read the resources", async () => {
   const client = await connect();
   const { resources } = await client.listResources();
-  expect(resources.map((r) => r.uri)).toEqual(STATIC_RESOURCES);
+  expect(resources.map((r) => r.uri)).toEqual([...STATIC_RESOURCES, VIEW_URIS["county-compare"]]);
   const { resourceTemplates } = await client.listResourceTemplates();
   expect(resourceTemplates.map((r) => r.uriTemplate)).toEqual(RESOURCE_TEMPLATES);
   const { contents } = await client.readResource({ uri: "bwdp://places/079" });

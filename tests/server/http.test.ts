@@ -4,6 +4,7 @@ import { gzipSync } from "node:zlib";
 import { afterEach, expect, test, vi } from "vitest";
 import { listCatalog } from "../../src/server/tools/list-catalog.js";
 import { createHttpApp, createRateLimiter, hardenServer, logSafe, readConfig } from "../../src/server/http.js";
+import { STUB_VIEWS } from "../helpers/views.js";
 import { ds } from "../helpers/ds.js";
 import { listen, startTestServer } from "../helpers/http.js";
 
@@ -441,7 +442,7 @@ test("a request that throws gets a generic 500 and the server keeps answering", 
     if (broken) throw new Error("secret /srv/path");
     return ds.build;
   } };
-  const s = await listen(createHttpApp(flaky));
+  const s = await listen(createHttpApp(flaky, { views: STUB_VIEWS }));
   open.push(s);
   broken = true;
   const r = await post(s.url);

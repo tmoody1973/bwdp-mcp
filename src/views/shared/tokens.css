@@ -1,0 +1,19 @@
+/* The host's colours and type under local names, each with a fallback for a host that sends none. */
+:root {
+  color-scheme: light dark;
+  --bwdp-accent: light-dark(#14284b, #c09a3e);
+  --bg: var(--color-background-primary, Canvas);
+  --bg-soft: var(--color-background-secondary, color-mix(in srgb, CanvasText 6%, Canvas));
+  --text: var(--color-text-primary, CanvasText);
+  --text-2: var(--color-text-secondary, color-mix(in srgb, CanvasText 78%, Canvas));
+  --line: var(--color-border-primary, color-mix(in srgb, CanvasText 18%, Canvas));
+  --ok: var(--color-text-success, CanvasText);
+  --warn: var(--color-text-warning, CanvasText);
+  --ring: var(--color-ring-primary, Highlight);
+  --font: var(--font-sans, system-ui, sans-serif);
+  --size: var(--font-text-md-size, 15px);
+  --size-small: var(--font-text-sm-size, 13px);
+  --size-heading: var(--font-heading-lg-size, 22px);
+  --strong: var(--font-weight-semibold, 600);
+  --radius: var(--border-radius-md, 8px);
+}

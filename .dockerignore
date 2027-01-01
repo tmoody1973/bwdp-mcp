@@ -4,6 +4,7 @@
 !pnpm-lock.yaml
 !tsconfig.json
 !tsconfig.build.json
+!vite.config.ts
 !src
 !data/bwdp.json
 !data/sources.json

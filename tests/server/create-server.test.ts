@@ -8,11 +8,12 @@ import { TOOLS } from "../../src/server/tools/index.js";
 import { listCatalog } from "../../src/server/tools/list-catalog.js";
 import { ANNOTATIONS, type ToolDef } from "../../src/server/tools/tool-def.js";
 import { ds } from "../helpers/ds.js";
+import { STUB_VIEWS } from "../helpers/views.js";
 
 async function connect(tools?: readonly ToolDef[]): Promise<Client> {
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "t", version: "1" });
-  await createServer(ds, tools).connect(a);
+  await createServer(ds, { views: STUB_VIEWS, publicServerUrl: null }, tools).connect(a);
   await client.connect(b);
   return client;
 }

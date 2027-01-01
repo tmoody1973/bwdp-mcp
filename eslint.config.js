@@ -27,4 +27,23 @@ export default defineConfig(
       ],
     },
   },
+  {
+    // A panel draws source text and must never reach the network or write markup.
+    files: ["src/views/**/*.ts"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        {
+          globals: ["fetch", "XMLHttpRequest", "WebSocket", "EventSource"]
+            .map((name) => ({ name, message: "Network calls only in src/live/**" })),
+          checkGlobalObject: true,
+        },
+      ],
+      "no-restricted-properties": [
+        "error",
+        { property: "innerHTML" }, { property: "outerHTML" }, { property: "insertAdjacentHTML" },
+        { property: "sendBeacon" }, { object: "document", property: "write" },
+      ],
+    },
+  },
 );
