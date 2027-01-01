@@ -192,3 +192,9 @@ When the site marks a figure "use with caution", the answer says so. When a figu
 - Technical contract: `docs/TECH_SPEC.md`
 - Where the build differs from those two: `docs/DESIGN_NOTES.md`
 - Why things were decided: `docs/decisions/`
+
+## License
+
+The code in this repository is under the MIT License: see `LICENSE`. You may use, copy, change and share it, as long as the copyright notice stays with it.
+
+The license covers the code, not the data. The figures in `data/` come from the Black Wisconsin Data Project and the sources it cites, and stay under their own terms. Three sources are cite-only here (Pew, the Williams Institute and the 2020 U.S. Religion Census): the server links to them and does not republish their figures.
