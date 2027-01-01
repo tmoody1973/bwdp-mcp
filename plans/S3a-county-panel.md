@@ -100,10 +100,23 @@ Full screen: the full table (rank, county, figure, margin, base, flag), a sort t
 
 ### Task 6: Live, and shown to Tarik
 
-- [ ] **Step 1:** Merge through a pull request. Confirm `/healthz` reports the commit and `pnpm smoke` passes.
-- [ ] **Step 2:** In claude.ai, ask "Which counties have the lowest Black child poverty, and can I trust those numbers?" Capture the panel, inline and full screen, light and dark. Confirm the text answer is still complete.
+- [x] **Step 1:** Merge through a pull request. Confirm `/healthz` reports the commit and `pnpm smoke` passes.
+- [x] **Step 2:** In claude.ai, ask "Which counties have the lowest Black child poverty, and can I trust those numbers?" Capture the panel, inline and full screen, light and dark. Confirm the text answer is still complete.
 - [ ] **Step 3:** Tarik looks at it in his own claude.ai before the issue closes. Record what the real frame changed from the mock.
 - [ ] **Step 4:** Decision entry (why one panel first, why no UI framework) and a learning-log entry. Close the Linear issues with evidence.
+
+### What the real Claude frame changed (2026-12-31)
+
+Seen in claude.ai after pull request 25 went live (commit `28b93ad`). The question asked was "Using the Black Wisconsin Data connector, rank Wisconsin counties by child poverty rate for Black residents", not the one in Step 2.
+
+- **Worked as built:** the panel drew in the chat, light and dark; host fonts applied; a switch re-called the server and the table re-ranked; the theme change was followed live; the order chosen in the pane was kept when the panel returned to the chat; the written answer was complete beside it.
+- **Full screen is a side pane.** About 575 px wide, not the window. The table fits; county names wrap to two lines.
+- **"What would it take?" shows, behind Claude's consent prompt.** Claude asks "Black Wisconsin Data wants to send Claude a message" with Decline, Always allow, Allow once. Declined in the test: the panel stayed as it was and said nothing. Not yet seen: the message being allowed and answered.
+- **Headline and rows can disagree.** Claude asked for the highest first. The headline still read "the lowest reliable county figure is Dane County at 21.9%" above the five highest.
+- **The inline panel is tall.** 777 px in a 782 px window, so the Census check line and the source sat below the edge.
+- **Still there:** in light mode the margin-of-error line reads as a double stripe inside a navy bar. A long county name pushes its "caution" tag to a second line.
+- **Testing note:** the panel sits two frames deep, so browser automation had to click by screen position.
+
 
 ---
 
