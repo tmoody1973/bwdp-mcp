@@ -113,4 +113,12 @@ where the source is silent, the honest value is "the source does not say".
 
 **Now believe.** Recorded answers test our arithmetic. They cannot test the other party's bad day. For anything that depends on someone else's service, decide ahead of time what a failure leaves behind (here: nothing, and the last results stay) and treat "try again later" as a normal outcome, not an error to engineer away. Finding the cause took one step that mattered: timing each request on its own, which showed the failures moved around and so were not ours.
 
+## 2026-12-31: The stand-in for Claude was not Claude
+
+**Expected.** The panel passed 16 click-through tests inside a test host (a small stand-in app that shows panels the way Claude does), in light and dark, at phone and desktop width. So Claude itself would show the same thing.
+
+**Happened.** The panel worked in Claude on the first try: it drew, a switch re-asked the server and re-ranked the table, and it followed Claude's theme when the theme changed. But four things were different, and no test could have shown them. "Full screen" in Claude is a side pane about 575 px wide, not the whole window. The button that asks Claude a follow-up question appeared for the first time (the stand-in never offered that ability), and Claude put its own consent prompt in front of it: "These are the app's words, not yours." Claude chose to ask for the highest counties first, so a headline about the lowest county sat above a list of the highest. And the panel in the chat was 777 px tall in a window 782 px tall, so its last lines sat below the edge.
+
+**Now believe.** A stand-in proves the page works. It does not prove what the real app decides: how big "full screen" is, what it asks the person before acting, which question it sends. Budget one look in the real app before calling a panel done, and design for the narrowest "full screen" seen so far, not the widest imagined.
+
 ## In my words
