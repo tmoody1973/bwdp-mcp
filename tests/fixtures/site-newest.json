@@ -1,0 +1,173 @@
+{
+ "pop": {
+  "count": 493180,
+  "label": "Black alone or in combination, July 1, 2025 Census Population Estimates",
+  "link": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/state/asrh/sc-est2025-alldata5.csv"
+ },
+ "year": 2025,
+ "places": [
+  [
+   "Wisconsin",
+   "State"
+  ],
+  [
+   "Milwaukee metro area",
+   "Milwaukee, Ozaukee, Washington and Waukesha counties"
+  ],
+  [
+   "Milwaukee County",
+   "County"
+  ],
+  [
+   "City of Milwaukee",
+   "City"
+  ]
+ ],
+ "rows": [
+  {
+   "t": "Median household income",
+   "unit": "$",
+   "who": "Households led by a Black resident",
+   "table": "B19013B",
+   "u": "https://data.census.gov/table/ACSDT1Y2025.B19013B?g=040XX00US55_310XX00US33340_050XX00US55079_160XX00US5553000",
+   "c": [
+    {
+     "v": 44802,
+     "m": 3243,
+     "q": "ok"
+    },
+    {
+     "v": 42795,
+     "m": 3082,
+     "q": "ok"
+    },
+    {
+     "v": 42441,
+     "m": 2988,
+     "q": "ok"
+    },
+    {
+     "v": 41233,
+     "m": 1856,
+     "q": "ok"
+    }
+   ]
+  },
+  {
+   "t": "Households that own their home",
+   "unit": "%",
+   "who": "Households led by a Black resident",
+   "table": "B25003B",
+   "u": "https://data.census.gov/table/ACSDT1Y2025.B25003B?g=040XX00US55_310XX00US33340_050XX00US55079_160XX00US5553000",
+   "c": [
+    {
+     "v": 32.1,
+     "m": 2.6,
+     "q": "ok"
+    },
+    {
+     "v": 29.3,
+     "m": 2.9,
+     "q": "ok"
+    },
+    {
+     "v": 29.8,
+     "m": 3,
+     "q": "ok"
+    },
+    {
+     "v": 31.1,
+     "m": 2.9,
+     "q": "ok"
+    }
+   ]
+  },
+  {
+   "t": "Adults 25 and older with a bachelor's degree or higher",
+   "unit": "%",
+   "who": "Black residents 25 and older",
+   "table": "C15002B",
+   "u": "https://data.census.gov/table/ACSDT1Y2025.C15002B?g=040XX00US55_310XX00US33340_050XX00US55079_160XX00US5553000",
+   "c": [
+    {
+     "v": 20.7,
+     "m": 2,
+     "q": "ok"
+    },
+    {
+     "v": 19.7,
+     "m": 2.4,
+     "q": "ok"
+    },
+    {
+     "v": 18.5,
+     "m": 2.5,
+     "q": "ok"
+    },
+    {
+     "v": 16.8,
+     "m": 2.4,
+     "q": "ok"
+    }
+   ]
+  },
+  {
+   "t": "Families below the poverty line",
+   "unit": "%",
+   "who": "Families led by a Black resident",
+   "table": "B17010B",
+   "u": "https://data.census.gov/table/ACSDT1Y2025.B17010B?g=040XX00US55_310XX00US33340_050XX00US55079_160XX00US5553000",
+   "c": [
+    {
+     "v": 24.5,
+     "m": 4.5,
+     "q": "ok"
+    },
+    {
+     "v": 27.1,
+     "m": 5,
+     "q": "ok"
+    },
+    {
+     "v": 27.6,
+     "m": 5.2,
+     "q": "ok"
+    },
+    {
+     "v": 29,
+     "m": 5.6,
+     "q": "ok"
+    }
+   ]
+  },
+  {
+   "t": "Households led by a married couple",
+   "unit": "%",
+   "who": "Households led by a Black resident",
+   "table": "B11001B",
+   "u": "https://data.census.gov/table/ACSDT1Y2025.B11001B?g=040XX00US55_310XX00US33340_050XX00US55079_160XX00US5553000",
+   "c": [
+    {
+     "v": 19.4,
+     "m": 2.2,
+     "q": "ok"
+    },
+    {
+     "v": 15.5,
+     "m": 2.4,
+     "q": "ok"
+    },
+    {
+     "v": 14.8,
+     "m": 2.5,
+     "q": "ok"
+    },
+    {
+     "v": 14.3,
+     "m": 2.6,
+     "q": "ok"
+    }
+   ]
+  }
+ ]
+}

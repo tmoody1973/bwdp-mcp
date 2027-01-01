@@ -3,6 +3,7 @@
  * and `library`, plus a few descriptive fields. No figure is changed.
  */
 import { z } from "zod";
+import { Newest } from "./newest-schema.js";
 import { SiteD, SiteMeasure, SitePublished } from "./site-schema.js";
 
 export const ACS_CORE_ID = "acs-core";
@@ -36,6 +37,7 @@ const BwdpShape = SiteD.omit({ sources: true, library: true }).extend({
   measures: z.array(BwdpMeasure),
   published: z.array(BwdpPublished),
   pageNotes: PageNotes,
+  newest: Newest,
 });
 
 type Figure = { v: number } | null | undefined;

@@ -108,6 +108,7 @@ Not built yet: charts and panels inside the assistant, and the server checking t
 | `search_library` | Search the research library | Searches the reports, dashboards and datasets the site links to. |
 | `search_clinical_trials` | Search clinical trials in Wisconsin | Studies from the site's copied list. A study may have closed or changed since. |
 | `get_topic_brief` | Topic brief | One of the site's topic pages as a sourced summary. |
+| `get_newest_figures` | Newest one-year figures | The home page's one-year Census figures for Wisconsin and the Milwaukee area, and its population estimate. |
 
 The server also offers prompts and read-only `bwdp://` resources.
 
@@ -149,7 +150,7 @@ In claude.ai, open Settings, then Connectors, then add a custom connector with t
 - A change reaches the server only through a pull request. GitHub runs `pnpm check`, the source audit and the build on it, and `main` will not accept it while that check is red.
 - When the check passes on `main`, GitHub asks Coolify (the tool that runs apps on the host) to build and release it, then asks the live server which version it is running and fails loudly if it is not the tested one.
 - `https://bwdp.moodyco.dev/healthz` shows the running version as `commit`.
-- `pnpm smoke https://bwdp.moodyco.dev` connects a real client and checks the health, the 13 tools and one real answer.
+- `pnpm smoke https://bwdp.moodyco.dev` connects a real client and checks the health, the 14 tools and one real answer.
 - Every night a job downloads the site again. If its data changed, it opens a pull request for the owner to approve. Nothing changes on the server until that is merged.
 - Once a month a job fetches the Census Bureau's tables for the nine core measures, rebuilds each figure and sets it beside the site's. If the results changed, it opens one pull request whose text is the report. Merging it changes no figure: the site's figure is always the one served, and a difference is named beside it.
 

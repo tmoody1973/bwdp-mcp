@@ -73,6 +73,8 @@ export const SitePublished = z.strictObject({
   note: z.string(),
   src: z.string(),
   u: z.string(),
+  /** Second sources: what each covers, its name and its link. */
+  also: z.array(z.strictObject({ w: z.string(), t: z.string(), u: z.string() })).optional(),
 });
 
 export const SiteSource = z.strictObject({
@@ -229,7 +231,7 @@ export const SiteLists = z.strictObject({
     diseases: ListBlocks,
     trials: ListBlocks,
     homelessness: ListBlocks,
-    faith: ListBlocks,
+    faith: ListBlocks.optional(),
     lgbtq: ListBlocks,
     babies: ListBlocks,
     health: ListBlocks,

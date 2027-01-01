@@ -45,7 +45,7 @@ test("drops sources and library, keeps everything else unchanged", () => {
 });
 
 test("output passes its own schema", () => {
-  // pageNotes come from the page, not from `const D`; the extract adds them.
-  const data = { ...normalizeBwdp(fixture, () => "acs-core"), pageNotes: ds.bwdp.pageNotes };
+  // pageNotes and newest come from the page, not from `const D`; the extract adds them.
+  const data = { ...normalizeBwdp(fixture, () => "acs-core"), pageNotes: ds.bwdp.pageNotes, newest: ds.bwdp.newest };
   expect(() => Bwdp.parse(data)).not.toThrow();
 });

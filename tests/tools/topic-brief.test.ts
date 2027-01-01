@@ -32,7 +32,7 @@ test("economy pulls in its parts and skips what the site skips", () => {
 });
 test("colleges, professions, children", () => {
   expect(rows("education", "Technical colleges")).toHaveLength(16);
-  expect(rows("education", "Technical colleges")[0]).toEqual(["Milwaukee Area", "9,843"]);
+  expect(rows("education", "Technical colleges")[0]).toEqual(["Milwaukee Area", "9,859"]);
   expect(rows("jobs", "Most common professions")[0]).toEqual(["Personal Care Aides", "9,696", "28.0%"]);
   expect(rows("families", "Who Black children live with")[0]).toEqual(["Two parents", "41,274"]);
 });
@@ -54,11 +54,13 @@ test("faith shows citations, not copied values", () => {
   expect(o.envelope.caveats.some((c) => c.includes("may be cited but not copied"))).toBe(true);
   expect(o.text).not.toContain("national figures on Black adults");
 });
+/** The site took its church counts down, so no topic page has a table from the Religion Census now. */
+const SHOWN = CITE_ONLY.filter((r) => r.name !== "2020 U.S. Religion Census");
 test("faith says its figures are cited, not copied, with names and links", () => {
   for (const place of [undefined, "079"]) {
     const { headline } = brief("faith", place).envelope;
     expect(headline).toContain("this server does not copy their figures (not copied)");
-    for (const r of CITE_ONLY.filter((r) => r.topics.includes("faith")))
+    for (const r of SHOWN.filter((r) => r.topics.includes("faith")))
       expect(headline).toContain(`${r.name}, ${r.pageUrl}`);
   }
 });
@@ -75,10 +77,10 @@ test("a table from a cite-only source holds no number and no copy date", () => {
   const tables = topics.flatMap((id) => brief(id).envelope.tables!)
     .filter((t) => t.sources!.some((s) => urls.has(s.u)));
   expect(tables.map((t) => t.title).sort()).toEqual([
-    "Historically Black denominations in Wisconsin", "LGBT adults in Wisconsin", "Religion of Black adults nationwide",
+    "LGBT adults in Wisconsin", "Religion of Black adults nationwide",
   ]);
   for (const t of tables) expect(t.rows.flatMap((r) => r.slice(1)).every((c) => c === "See source")).toBe(true);
-  for (const r of CITE_ONLY) {
+  for (const r of SHOWN) {
     const text = brief(r.topics[0]!).text;
     expect(text).toContain(`Source: ${r.name}, ${r.pageUrl} (not copied)`);
   }

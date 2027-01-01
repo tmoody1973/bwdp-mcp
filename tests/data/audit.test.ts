@@ -126,7 +126,7 @@ describe("figure rules", () => {
   });
 
   test("rows left in the faith list", () => {
-    const block = { ...bwdp.lists.sections.faith[0]!, rows: [["Baptist", "12"]] };
+    const block = { title: "Denominations", heads: ["Denomination", "Churches"], rows: [["Baptist", "12"]], note: "", sources: [] };
     const sections = { ...bwdp.lists.sections, faith: [block] };
     const bad = { ...bwdp, lists: { ...bwdp.lists, sections } };
     expect(auditSources(sources, bad)).toEqual([

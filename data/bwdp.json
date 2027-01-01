@@ -8,7 +8,7 @@
   "name": "Black Wisconsin Data Project",
   "sponsor": "The Fields Institute for Equity, Literacy, and Economic Power",
   "site": "https://www.fieldsinstitute.org/",
-  "built": "December 31, 2026"
+  "built": "January 1, 2027"
  },
  "measures": [
   {
@@ -3751,8 +3751,18 @@
      "pb": null,
      "all": null,
      "h": null,
-     "a": null,
-     "w": null
+     "a": {
+      "v": 0.1642,
+      "m": null,
+      "q": "ok",
+      "n": 134
+     },
+     "w": {
+      "v": 0.1274,
+      "m": null,
+      "q": "ok",
+      "n": 2896
+     }
     }
    }
   },
@@ -4013,7 +4023,12 @@
      "all": null,
      "h": null,
      "a": null,
-     "w": null
+     "w": {
+      "v": 0.1644,
+      "m": null,
+      "q": "ok",
+      "n": 2761
+     }
     }
    }
   },
@@ -5952,7 +5967,7 @@
       "n": 32699
      },
      "h": {
-      "v": 0.2812,
+      "v": 0.2813,
       "m": 0.1304,
       "q": "care",
       "n": 608
@@ -20876,7 +20891,7 @@
    "all": 80.8,
    "h": null,
    "a": null,
-   "w": 81.2,
+   "w": 81.3,
    "us": null,
    "q": "ok",
    "unit": "",
@@ -20958,7 +20973,7 @@
    "place": "105",
    "year": "2020-2022",
    "better": "high",
-   "b": 67.3,
+   "b": 67.4,
    "pb": null,
    "pyear": "",
    "all": 76.3,
@@ -21002,7 +21017,7 @@
    "place": "087",
    "year": "2020-2022",
    "better": "high",
-   "b": 69.8,
+   "b": 69.7,
    "pb": null,
    "pyear": "",
    "all": 79,
@@ -21112,7 +21127,7 @@
    "place": "025",
    "year": "2017-2023",
    "better": "low",
-   "b": 13.9,
+   "b": 14,
    "pb": null,
    "pyear": "",
    "all": 7.2,
@@ -21741,6 +21756,13 @@
    "note": "Yearly rates move up and down because the numbers are small.",
    "src": "Wisconsin Department of Health Services",
    "u": "https://www.dhs.wisconsin.gov/wish/infant-mortality/measures.htm",
+   "also": [
+    {
+     "w": "Rate for everyone",
+     "t": "Wisconsin Department of Health Services, statewide rates",
+     "u": "https://www.dhs.wisconsin.gov/wish/infant-mortality/rates.htm"
+    }
+   ],
    "id": "p:infant-deaths-per-1-000-live-births",
    "sourceId": "wi-dhs-wish"
   },
@@ -21748,21 +21770,21 @@
    "area": "education",
    "t": "Share of technical college graduates",
    "place": "state",
-   "year": "2024-25",
+   "year": "2025-26",
    "better": "high",
-   "b": 6.3,
-   "pb": 4.6,
-   "pyear": "2015-16",
+   "b": 6.7,
+   "pb": 6.3,
+   "pyear": "2024-25",
    "all": null,
    "h": null,
    "a": null,
-   "w": 70.4,
+   "w": 69.2,
    "us": null,
    "q": "ok",
    "unit": "%",
-   "note": "1,696 Black graduates, up from 1,175. This is Black graduates as a share of all graduates, not a graduation rate.",
+   "note": "1,863 of 27,697 graduates, up from 1,696 of 26,818 the year before. In 2016-17 it was 4.6 percent (1,160 of 25,298). This is Black graduates as a share of all graduates, not a graduation rate.",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf",
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf",
    "id": "p:share-of-technical-college-graduates",
    "sourceId": "wtcs"
   },
@@ -23960,15 +23982,22 @@
    "us": null,
    "q": "ok",
    "unit": "",
-   "note": "Five-year total, or about 1 in every 306 Black births. About 1,400 people of all ages in Wisconsin live with the disease.",
+   "note": "Five-year total, or about 1 in every 306 Black births. The CDC says that rate could be too high, because it counts Black newborns of any ethnicity against births to Black mothers who are not Hispanic. Separately, about 1,400 people of all ages and races in Wisconsin are estimated to live with the disease.",
    "src": "CDC, Sickle Cell Data Collection",
    "u": "https://www.cdc.gov/mmwr/volumes/73/wr/mm7312a1.htm",
+   "also": [
+    {
+     "w": "People of all ages living with the disease",
+     "t": "Wisconsin Sickle Cell Data Collection Program",
+     "u": "https://scdcwi.org/raising-sickle-cell-disease-awareness-through-communication-in-wisconsin"
+    }
+   ],
    "id": "p:black-babies-born-with-sickle-cell-disease",
    "sourceId": "cdc-sickle-cell"
   },
   {
    "area": "homelessness",
-   "t": "Black residents counted as homeless on one night",
+   "t": "Black residents, not Hispanic, counted as homeless on one night",
    "place": "state",
    "year": "January 2025",
    "better": "low",
@@ -23982,15 +24011,22 @@
    "us": null,
    "q": "ok",
    "unit": "",
-   "note": "Out of 5,243 people counted statewide. One-night counts miss many people, such as those staying with friends.",
+   "note": "Out of 5,243 people counted statewide. Adding 62 Black Hispanic residents makes 1,726. One-night counts miss many people, such as those staying with friends.",
    "src": "HUD, 2025 homeless count for Wisconsin",
    "u": "https://files.hudexchange.info/reports/published/CoC_PopSub_State_WI_2025.pdf",
-   "id": "p:black-residents-counted-as-homeless-on-one-night",
+   "also": [
+    {
+     "w": "January 2024 count",
+     "t": "HUD, 2024 homeless count for Wisconsin",
+     "u": "https://files.hudexchange.info/reports/published/CoC_PopSub_State_WI_2024.pdf"
+    }
+   ],
+   "id": "p:black-residents-not-hispanic-counted-as-homeless-on-one-night",
    "sourceId": "hud-homeless-count-2025"
   },
   {
    "area": "homelessness",
-   "t": "Black share of people counted as homeless",
+   "t": "Black share of people counted as homeless, not Hispanic",
    "place": "state",
    "year": "January 2025",
    "better": "low",
@@ -24007,7 +24043,14 @@
    "note": "For comparison, Black residents are about 6 percent of the state population.",
    "src": "HUD, 2025 homeless count for Wisconsin",
    "u": "https://files.hudexchange.info/reports/published/CoC_PopSub_State_WI_2025.pdf",
-   "id": "p:black-share-of-people-counted-as-homeless",
+   "also": [
+    {
+     "w": "January 2024 share",
+     "t": "HUD, 2024 homeless count for Wisconsin",
+     "u": "https://files.hudexchange.info/reports/published/CoC_PopSub_State_WI_2024.pdf"
+    }
+   ],
+   "id": "p:black-share-of-people-counted-as-homeless-not-hispanic",
    "sourceId": "hud-homeless-count-2025"
   },
   {
@@ -27536,7 +27579,7 @@
    "place": "state",
    "year": "2025",
    "better": "high",
-   "b": 84.5,
+   "b": 84.6,
    "pb": null,
    "pyear": "",
    "all": null,
@@ -28505,7 +28548,7 @@
    "year": "2020-2024",
    "better": "",
    "b": 64.4,
-   "pb": 64,
+   "pb": 64.1,
    "pyear": "2015-2019",
    "all": null,
    "h": null,
@@ -28602,7 +28645,7 @@
    "us": 52.5,
    "q": "care",
    "unit": "%",
-   "note": "Black families with related children under 18. The adult may live with an unmarried partner, or be a relative such as a grandmother. About 1,003 families. Margin of error: ±10.8 points.",
+   "note": "Black families with related children under 18. The adult may live with an unmarried partner, or be a relative such as a grandmother. About 1,003 families. Margin of error: ±10.7 points.",
    "src": "Census Bureau, table B17010B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B17010B?g=0500000US55059",
    "id": "p:families-led-by-a-woman-no-spouse-present",
@@ -28636,7 +28679,7 @@
    "place": "009",
    "year": "2020-2024",
    "better": "",
-   "b": 50.8,
+   "b": 50.9,
    "pb": null,
    "pyear": "",
    "all": null,
@@ -28702,7 +28745,7 @@
    "place": "state",
    "year": "2020-2024",
    "better": "",
-   "b": 23.2,
+   "b": 23.3,
    "pb": 23.7,
    "pyear": "2015-2019",
    "all": null,
@@ -28822,7 +28865,7 @@
    "us": 37.4,
    "q": "care",
    "unit": "%",
-   "note": "Black families with related children under 18. About 221 families. Margin of error: ±8.2 points.",
+   "note": "Black families with related children under 18. About 221 families. Margin of error: ±8.1 points.",
    "src": "Census Bureau, table B17010B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B17010B?g=0500000US55105",
    "id": "p:families-led-by-a-married-couple",
@@ -28844,7 +28887,7 @@
    "us": 37.4,
    "q": "care",
    "unit": "%",
-   "note": "Black families with related children under 18. About 185 families. Margin of error: ±16.4 points.",
+   "note": "Black families with related children under 18. About 185 families. Margin of error: ±16.3 points.",
    "src": "Census Bureau, table B17010B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.B17010B?g=0500000US55009",
    "id": "p:families-led-by-a-married-couple",
@@ -29328,7 +29371,7 @@
    "us": 22,
    "q": "care",
    "unit": "%",
-   "note": "Health aides, food service, security, cleaning and personal care. A type of work, not a measure of seniority. About 436 workers. Margin of error: ±10.9 points.",
+   "note": "Health aides, food service, security, cleaning and personal care. A type of work, not a measure of seniority. About 436 workers. Margin of error: ±11.0 points.",
    "src": "Census Bureau, table C24010B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.C24010B?g=0500000US55139",
    "id": "p:workers-in-service-jobs",
@@ -29636,7 +29679,7 @@
    "us": 18.2,
    "q": "care",
    "unit": "%",
-   "note": "Factory, warehouse, driving and similar work. A type of work, not a measure of seniority. About 274 workers. Margin of error: ±7.4 points.",
+   "note": "Factory, warehouse, driving and similar work. A type of work, not a measure of seniority. About 274 workers. Margin of error: ±7.5 points.",
    "src": "Census Bureau, table C24010B",
    "u": "https://data.census.gov/table/ACSDT5Y2024.C24010B?g=0500000US55139",
    "id": "p:workers-in-production-transportation-and-moving-jobs",
@@ -29737,7 +29780,7 @@
    "year": "2020-2024",
    "better": "",
    "b": 18.4,
-   "pb": 20.3,
+   "pb": 20.4,
    "pyear": "2015-2019",
    "all": null,
    "h": null,
@@ -30407,12 +30450,23 @@
    "area": "trials",
    "need": "Joining a health study",
    "name": "UW Alzheimer's Disease Research Center",
-   "link": "https://adrc.wisc.edu/news/uw-study-focuses-alzheimers-disease-treatment-and-prevention-black-community",
+   "link": "https://adrc.wisc.edu/",
    "what it does": "Runs a long-term study of brain health with African American volunteers in Madison and Milwaukee.",
    "who can use it": "Ask the center if you qualify",
    "cost": "Ask the center",
    "checked": "2026-12-31",
    "row": 37
+  },
+  {
+   "area": "data",
+   "need": "Data",
+   "name": "BlackDemographics.com",
+   "link": "https://blackdemographics.com/",
+   "what it does": "National, state and city rankings, charts and articles on Black America, by Akiim DeShay. Some state and city pages use older data, so check the year on each figure.",
+   "who can use it": "Open to anyone",
+   "cost": "Free to view",
+   "checked": "2026-12-31",
+   "row": 38
   }
  ],
  "trials": {
@@ -54923,7 +54977,7 @@
    "id": "homelessness",
    "t": "Homelessness",
    "blurb": "People without a home",
-   "lead": "Black residents counted as homeless on one night"
+   "lead": "Black residents, not Hispanic, counted as homeless on one night"
   },
   {
    "id": "poverty",
@@ -55016,7 +55070,7 @@
    "id": "faith",
    "t": "Faith",
    "blurb": "Religion among Black adults",
-   "note": "No survey we found reports the religion of Black Wisconsin residents. Here are churches in historically Black denominations, and national figures on Black adults."
+   "note": "No survey we found reports the religion of Black Wisconsin residents. Here are national figures on Black adults."
   },
   {
    "id": "lgbtq",
@@ -58390,131 +58444,131 @@
  "colleges": [
   {
    "n": "Blackhawk",
-   "b": 496,
-   "all": 6926,
-   "year": "2024-25",
+   "b": 551,
+   "all": 7165,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Chippewa Valley",
-   "b": 339,
-   "all": 17790,
-   "year": "2024-25",
+   "b": 344,
+   "all": 16767,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Fox Valley",
-   "b": 2137,
-   "all": 48334,
-   "year": "2024-25",
+   "b": 1902,
+   "all": 42514,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Gateway",
-   "b": 2258,
-   "all": 20196,
-   "year": "2024-25",
+   "b": 2308,
+   "all": 20443,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Lakeshore",
-   "b": 220,
-   "all": 8749,
-   "year": "2024-25",
+   "b": 231,
+   "all": 8043,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Madison Area",
-   "b": 2520,
-   "all": 28386,
-   "year": "2024-25",
+   "b": 2669,
+   "all": 28961,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Mid-State",
-   "b": 265,
-   "all": 12440,
-   "year": "2024-25",
+   "b": 263,
+   "all": 12822,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Milwaukee Area",
-   "b": 9843,
-   "all": 34333,
-   "year": "2024-25",
+   "b": 9859,
+   "all": 34923,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Moraine Park",
-   "b": 822,
-   "all": 14926,
-   "year": "2024-25",
+   "b": 934,
+   "all": 15252,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Nicolet Area",
-   "b": 70,
-   "all": 4015,
-   "year": "2024-25",
+   "b": 57,
+   "all": 3627,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Northcentral",
-   "b": 254,
-   "all": 18912,
-   "year": "2024-25",
+   "b": 313,
+   "all": 19220,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Northeast Wisconsin",
-   "b": 1085,
-   "all": 26198,
-   "year": "2024-25",
+   "b": 1017,
+   "all": 25088,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Northwood",
-   "b": 187,
-   "all": 14332,
-   "year": "2024-25",
+   "b": 224,
+   "all": 14118,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Southwest Wisconsin",
-   "b": 192,
-   "all": 6054,
-   "year": "2024-25",
+   "b": 226,
+   "all": 6211,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Waukesha County",
-   "b": 966,
-   "all": 18276,
-   "year": "2024-25",
+   "b": 1028,
+   "all": 17507,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   },
   {
    "n": "Western",
-   "b": 405,
-   "all": 14037,
-   "year": "2024-25",
+   "b": 462,
+   "all": 14516,
+   "year": "2025-26",
    "src": "Wisconsin Technical College System Fact Book",
-   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2024-25.pdf"
+   "u": "https://www.wtcsystem.edu/assets/Uploads/Publications/Report/WTCS-Student-Data-Fact-Book-2025-26.pdf"
   }
  ],
  "tables": {
@@ -60041,15 +60095,15 @@
      "rows": [
       [
        "Wisconsin",
-       "4,156",
-       "191,928",
+       "4,094",
+       "187,165",
        "-",
        "-"
       ],
       [
        "Milwaukee County",
-       "1,523",
-       "52,659",
+       "1,524",
+       "52,737",
        "$375",
        "$305"
       ],
@@ -60494,25 +60548,6 @@
      ]
     }
    ],
-   "faith": [
-    {
-     "title": "Historically Black denominations in Wisconsin",
-     "heads": [
-      "Denomination",
-      "Churches",
-      "Members and attendees",
-      "Churches in Milwaukee County"
-     ],
-     "rows": [],
-     "note": "2020. People of any race who belong or attend. Many independent churches are not counted.",
-     "sources": [
-      {
-       "t": "2020 U.S. Religion Census",
-       "u": "https://www.usreligioncensus.org/node/1639"
-      }
-     ]
-    }
-   ],
    "lgbtq": [
     {
      "title": "Sexual orientation of Black adults in Wisconsin",
@@ -60643,5 +60678,178 @@
   "countingOtherRaces": "counting those who are also another race",
   "whoIsCounted": "In most Census figures, \"Black\" means people who reported Black or African American as their only race, including those who are also Hispanic. White residents are those who are not Hispanic, except in home loan data. The Black Diaspora page also counts people who reported more than one group.",
   "reliability": "When an estimate's standard error is more than 15 percent of the estimate, we mark it with an asterisk. Above 30 percent, we leave it out. For percentages above 50, we apply the rule to the other side of the percentage. For school and home loan figures, we leave out places with fewer than 50 Black students or applicants and mark those with fewer than 100. For life expectancy, we mark figures with a 95 percent margin above 3 years and leave out those above 5. \"Better\" and \"worse\" appear only when a change is larger than the margin of error."
+ },
+ "newest": {
+  "pop": {
+   "count": 493180,
+   "label": "Black alone or in combination, July 1, 2025 Census Population Estimates",
+   "link": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/state/asrh/sc-est2025-alldata5.csv"
+  },
+  "year": 2025,
+  "places": [
+   [
+    "Wisconsin",
+    "State"
+   ],
+   [
+    "Milwaukee metro area",
+    "Milwaukee, Ozaukee, Washington and Waukesha counties"
+   ],
+   [
+    "Milwaukee County",
+    "County"
+   ],
+   [
+    "City of Milwaukee",
+    "City"
+   ]
+  ],
+  "rows": [
+   {
+    "t": "Median household income",
+    "unit": "$",
+    "who": "Households led by a Black resident",
+    "table": "B19013B",
+    "u": "https://data.census.gov/table/ACSDT1Y2025.B19013B?g=040XX00US55_310XX00US33340_050XX00US55079_160XX00US5553000",
+    "c": [
+     {
+      "v": 44802,
+      "m": 3243,
+      "q": "ok"
+     },
+     {
+      "v": 42795,
+      "m": 3082,
+      "q": "ok"
+     },
+     {
+      "v": 42441,
+      "m": 2988,
+      "q": "ok"
+     },
+     {
+      "v": 41233,
+      "m": 1856,
+      "q": "ok"
+     }
+    ]
+   },
+   {
+    "t": "Households that own their home",
+    "unit": "%",
+    "who": "Households led by a Black resident",
+    "table": "B25003B",
+    "u": "https://data.census.gov/table/ACSDT1Y2025.B25003B?g=040XX00US55_310XX00US33340_050XX00US55079_160XX00US5553000",
+    "c": [
+     {
+      "v": 32.1,
+      "m": 2.6,
+      "q": "ok"
+     },
+     {
+      "v": 29.3,
+      "m": 2.9,
+      "q": "ok"
+     },
+     {
+      "v": 29.8,
+      "m": 3,
+      "q": "ok"
+     },
+     {
+      "v": 31.1,
+      "m": 2.9,
+      "q": "ok"
+     }
+    ]
+   },
+   {
+    "t": "Adults 25 and older with a bachelor's degree or higher",
+    "unit": "%",
+    "who": "Black residents 25 and older",
+    "table": "C15002B",
+    "u": "https://data.census.gov/table/ACSDT1Y2025.C15002B?g=040XX00US55_310XX00US33340_050XX00US55079_160XX00US5553000",
+    "c": [
+     {
+      "v": 20.7,
+      "m": 2,
+      "q": "ok"
+     },
+     {
+      "v": 19.7,
+      "m": 2.4,
+      "q": "ok"
+     },
+     {
+      "v": 18.5,
+      "m": 2.5,
+      "q": "ok"
+     },
+     {
+      "v": 16.8,
+      "m": 2.4,
+      "q": "ok"
+     }
+    ]
+   },
+   {
+    "t": "Families below the poverty line",
+    "unit": "%",
+    "who": "Families led by a Black resident",
+    "table": "B17010B",
+    "u": "https://data.census.gov/table/ACSDT1Y2025.B17010B?g=040XX00US55_310XX00US33340_050XX00US55079_160XX00US5553000",
+    "c": [
+     {
+      "v": 24.5,
+      "m": 4.5,
+      "q": "ok"
+     },
+     {
+      "v": 27.1,
+      "m": 5,
+      "q": "ok"
+     },
+     {
+      "v": 27.6,
+      "m": 5.2,
+      "q": "ok"
+     },
+     {
+      "v": 29,
+      "m": 5.6,
+      "q": "ok"
+     }
+    ]
+   },
+   {
+    "t": "Households led by a married couple",
+    "unit": "%",
+    "who": "Households led by a Black resident",
+    "table": "B11001B",
+    "u": "https://data.census.gov/table/ACSDT1Y2025.B11001B?g=040XX00US55_310XX00US33340_050XX00US55079_160XX00US5553000",
+    "c": [
+     {
+      "v": 19.4,
+      "m": 2.2,
+      "q": "ok"
+     },
+     {
+      "v": 15.5,
+      "m": 2.4,
+      "q": "ok"
+     },
+     {
+      "v": 14.8,
+      "m": 2.5,
+      "q": "ok"
+     },
+     {
+      "v": 14.3,
+      "m": 2.6,
+      "q": "ok"
+     }
+    ]
+   }
+  ]
  }
 }

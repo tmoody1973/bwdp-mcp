@@ -199,6 +199,7 @@ test("with an empty findings list every tool answers exactly as it does with no 
     explain_change: [{ measure: "own", place: "state" }],
     compare_counties: [{ measure: "own", limit: 72 }],
     calculate_gap: [{ measure: "own" }, { measure: "poverty", place: "079" }],
+    get_newest_figures: [{}],
     get_topic_brief: [{ topic: "housing" }, { topic: "housing", place: "079" }],
     list_catalog: [{}], find_help: [{ need: "buy a home" }], find_business_support: [{}], search_sources: [{}],
     get_source: [{ sourceId: "acs-core" }], get_data_status: [{}], search_library: [{}],

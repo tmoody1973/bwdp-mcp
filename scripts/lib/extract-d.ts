@@ -1,4 +1,5 @@
-const MARKER = /const D\s*=\s*\{/;
+const MARKERS = { D: /const D\s*=\s*\{/, NEW: /const NEW\s*=\s*\{/ } as const;
+type Name = keyof typeof MARKERS;
 
 /** Index just past the brace closing the one at `start`, or -1. Braces inside strings are skipped. */
 function objectEnd(text: string, start: number): number {
@@ -16,21 +17,26 @@ function objectEnd(text: string, start: number): number {
   return -1;
 }
 
-/** Parses the `const D={...}` blob out of the site page. The page is untrusted: JSON.parse only. */
-export function extractD(html: string): unknown {
+/** Parses a `const NAME={...}` blob out of the site page. The page is untrusted: JSON.parse only. */
+function extract(html: string, name: Name): unknown {
   try {
-    return parseD(html);
+    return parseBlob(html, name);
   } catch (cause) {
     const detail = cause instanceof Error ? cause.message : String(cause);
     throw new Error(`The site's page changed shape, so nothing was updated. Detail: ${detail}`, { cause });
   }
 }
 
-function parseD(html: string): unknown {
-  const match = MARKER.exec(html);
-  if (!match) throw new Error("const D not found");
+/** The site's main data. */
+export const extractD = (html: string): unknown => extract(html, "D");
+/** The home page's newest figures, which the site keeps apart from `const D`. */
+export const extractNewest = (html: string): unknown => extract(html, "NEW");
+
+function parseBlob(html: string, name: Name): unknown {
+  const match = MARKERS[name].exec(html);
+  if (!match) throw new Error(`const ${name} not found`);
   const start = match.index + match[0].length - 1;
   const end = objectEnd(html, start);
-  if (end === -1) throw new Error("const D is not balanced");
+  if (end === -1) throw new Error(`const ${name} is not balanced`);
   return JSON.parse(html.slice(start, end));
 }
